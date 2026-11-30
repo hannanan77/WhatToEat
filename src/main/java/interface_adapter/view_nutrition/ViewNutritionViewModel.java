@@ -108,7 +108,7 @@ public class ViewNutritionViewModel {
         this.recipeName = recipeName;
         this.servings = servings == null
                 ? "Servings unavailable"
-                : servings + (servings == 1 ? " serving" : " servings");
+                : "Servings: " + servings;
         clearNutritionData();
         totalValues = loadingValues();
         perServingValues = loadingValues();

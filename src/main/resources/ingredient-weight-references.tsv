@@ -1,0 +1,209 @@
+food	measure	value
+# Small offline fallback table. USDA portions returned for the selected FDC record take priority.
+# USDA FoodData Central SR Legacy / food_portion records (public-domain US government data).
+# https://fdc.nal.usda.gov/download-datasets/
+onion	pc	110.0
+yellow onion	pc	110.0
+white onion	pc	110.0
+red onion	pc	110.0
+sweet onion	pc	110.0
+garlic	clove	3.0
+fresh garlic	clove	3.0
+ginger	tsp	2.0
+ginger	tbsp	6.0
+ginger root	tsp	2.0
+ginger root	tbsp	6.0
+fresh ginger	tsp	2.0
+fresh ginger	tbsp	6.0
+soy sauce	tsp	5.3333333333
+soy sauce	tbsp	16.0
+soy sauce	cup	255.0
+sugar	tsp	4.2
+sugar	tbsp	12.6
+sugar	cup	201.6
+white sugar	tsp	4.2
+white sugar	tbsp	12.6
+white sugar	cup	201.6
+granulated sugar	tsp	4.2
+granulated sugar	tbsp	12.6
+granulated sugar	cup	201.6
+vegetable oil	tsp	4.5
+vegetable oil	tbsp	13.6
+vegetable oil	cup	218.0
+cooking oil	tsp	4.5
+cooking oil	tbsp	13.6
+cooking oil	cup	218.0
+olive oil	tsp	4.5
+olive oil	tbsp	13.5
+olive oil	cup	216.0
+virgin olive oil	tsp	4.5
+virgin olive oil	tbsp	13.5
+virgin olive oil	cup	216.0
+extra virgin olive oil	tsp	4.5
+extra virgin olive oil	tbsp	13.5
+extra virgin olive oil	cup	216.0
+black pepper	tsp	2.3
+pepper	tsp	2.3
+butter	tsp	4.7333333333
+butter	tbsp	14.2
+butter	cup	227.2
+salted butter	tsp	4.7333333333
+salted butter	tbsp	14.2
+salted butter	cup	227.2
+unsalted butter	tsp	4.7333333333
+unsalted butter	tbsp	14.2
+unsalted butter	cup	227.2
+# Australian Food Composition Database F000396: 40 g leaves-only bunch of fresh basil.
+# https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd/search/food/F000396
+fresh basil	bunch	40.0
+basil fresh	bunch	40.0
+basil	bunch	40.0
+basil raw	bunch	40.0
+# FAO/INFOODS Density Database v2. Values are category/reference densities in g/ml.
+# They remain Estimated when used after food-specific USDA portions are unavailable.
+# https://www.fao.org/fileadmin/templates/food_composition/documents/density_DB_v2_0_final-1__1_.xlsx
+water	density_g_per_ml	0.998
+fruit juice	density_g_per_ml	1.06
+orange juice	density_g_per_ml	1.038
+whole milk	density_g_per_ml	1.03
+skim milk	density_g_per_ml	1.033
+wine	density_g_per_ml	0.9925951167
+red wine	density_g_per_ml	0.9916726523
+white wine	density_g_per_ml	0.9925456657
+olive oil	density_g_per_ml	0.918
+corn oil	density_g_per_ml	0.922
+coconut oil	density_g_per_ml	0.924
+peanut oil	density_g_per_ml	0.914
+soybean oil	density_g_per_ml	0.927
+palm oil	density_g_per_ml	0.915
+sunflower oil	density_g_per_ml	0.96
+vegetable oil	density_g_per_ml	0.92
+cooking oil	density_g_per_ml	0.92
+maple syrup	density_g_per_ml	1.3186907167
+corn syrup	density_g_per_ml	1.38
+# Matched FDC record IDs scope fallback weights to the correct preparation.
+# FDC 2512381 has a 45 g reference serving only; the equivalent raw SR Legacy
+# record 169756 gives 185 g/cup. Cooked long-grain white rice (168878) gives 158 g/cup.
+fdc:2512381	cup	185.0
+fdc:168878	cup	158.0
+# Open Food Facts product-database sample, instant-noodle category, 2026-11-29.
+# Median net product_quantity was 90 g across 39 packet/bag-tagged products (40-200 g),
+# sampled from the first 200 records. product_quantity is package content, not serving size.
+# FDC 2708352 reports 1 oz dry noodles yields 75 g cooked; 90 g net dry content therefore
+# yields 238.1 g edible cooked noodles, matching that selected USDA record's preparation.
+# ODbL database; derived aggregate distributed with attribution/share-alike notice here.
+# https://huggingface.co/datasets/openfoodfacts/product-database
+# https://opendatacommons.org/licenses/odbl/1-0/
+fdc:2708352	packet	238.1
+fdc:2708352	pack	238.1
+fdc:2708352	package	238.1
+fdc:2708352	bag	238.1
+# USDA FDC 170393 lists 61 g for a medium raw carrot. The equivalent raw mature
+# Foundation record 2258586 has only a reference serving and no whole-carrot measure.
+fdc:2258586	pc	61.0
+# Potato starch, 05.020, Norwegian Food Composition Table, Norwegian Food Safety Authority.
+# https://www.matvaretabellen.no/en/potato-starch/ (CC BY 4.0)
+# Download: https://www.matvaretabellen.no/api/en/foods.json
+# 70 g per decilitre converted to a 236.59 mL US cup. The table also gives 11 g/tbsp.
+potato starch	kcal_per_100g	337
+potato starch	protein_per_100g	0
+potato starch	carbs_per_100g	84.2
+potato starch	fat_per_100g	0
+potato starch	cup	165.613
+potato starch	tbsp	11
+# Dry Chinese Five Spice blend, Krio Krush specification 2395, per 100 g.
+# https://www.mocofoodservices.com.au/globalassets/moco---catalog-image/21571-chinese-five-spice.pdf
+# 1230 kJ divided by 4.184 kJ/kcal. The Spice & Tea Exchange blend label gives 0.6 g/quarter tsp.
+# https://www.spiceandtea.com/products/chinese-5-spice-seasoning
+chinese five spice powder	kcal_per_100g	293.977055449
+chinese five spice powder	protein_per_100g	9.2
+chinese five spice powder	carbs_per_100g	66
+chinese five spice powder	fat_per_100g	9
+chinese five spice powder	seasoning	1
+chinese five spice powder	tsp	2.4
+# Fresh lemongrass stalk, 20 g per stalk in F&N’s Creamy Seafood Tom Yum recipe.
+# https://my.fnlife.com/pub/media/wysiwyg/FA-F%26N-DAIRIES-140%20Recipes-e-Booklet-2023-ENG-Small.pdf
+lemongrass	stalk	20
+lemongrass stalk	stalk	20
+# Lee Kum Kee Premium Dark Soy Sauce manufacturer specification 1300750500.
+# Density: net 13.260 kg for six 1.75 L containers. Nutrition is representative of this product.
+# https://www.webstaurantstore.com/documents/nutrition/137lkk050056_ps_1300750500_premium_dark_soy_sauce_175l.pdf
+# The specification reports <0.5 g fat/100 g. The product label declares 0 g per tablespoon.
+# https://www.ewg.org/foodscores/products/078895126389-LeeKumKeePremiumDarkSoySauce/
+dark soy sauce	kcal_per_100g	116
+dark soy sauce	protein_per_100g	4.8
+dark soy sauce	carbs_per_100g	24.1
+dark soy sauce	fat_per_100g	0
+dark soy sauce	density_g_per_ml	1.262857142857
+# Recipe-specific estimates use recipe:<id>|<food> and <measure>|<USDA lookup name>.
+# For these rows, "to serve" is grams per serving when the serving count is supported.
+# Pad See Ew: the author gives 1 cup = 150 g of sliced boneless, skinless thigh.
+# https://www.recipetineats.com/thai-stir-fried-noodles-pad-see-ew/
+# USDA FDC 2646171, chicken thigh, boneless, skinless, raw.
+recipe:themealdb-52774|chicken	cup|raw boneless skinless chicken thigh	150
+# Lemongrass beef stew: lime wedges are squeezed over individual bowls.
+# https://www.bbcgoodfood.com/recipes/2471640/lemongrass-beef-stew-with-noodles
+# Estimate one wedge per serving. USDA FDC 168156 gives 44 g juice per lime.
+# USDA codebook p. 578 defines a wedge as 1/8 of a lime, giving 5.5 g juice per wedge.
+# https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/8586/csfii85_4days_codebook.pdf
+recipe:themealdb-53211|lime	to serve|raw lime juice	5.5
+# Dal Fry uses chili powder in the instructions. Estimate with ground red pepper, FDC 170932 (1.8 g/tsp).
+# https://www.themealdb.com/api/json/v1/1/lookup.php?i=52785
+# https://manjulaskitchen.com/dal-fry-dal-tadka/
+recipe:themealdb-52785|red pepper	tsp|spices, pepper, red or cayenne	1.8
+# Irish stew author specifies whole wheat grain soaked overnight and Charlotte potatoes.
+# https://ottolenghi.co.uk/pages/recipes/irish-stew
+# https://npgsweb.ars-grin.gov/gringlobal/accessiondetail?id=1641907
+# Generic raw USDA estimates: hard red winter wheat 168890 and raw potato 170026.
+recipe:themealdb-52781|whole wheat	g|Wheat, hard red winter	1
+recipe:themealdb-52781|charlotte potatoes	g|Potatoes, flesh and skin, raw	1
+# Katsudon source specifies cooked rice. USDA cooked short-grain white rice 168932.
+# https://www.bbcgoodfood.com/recipes/japanese-katsudon
+recipe:themealdb-53034|sushi rice	g|Rice, white, short-grain, cooked, unenriched	1
+# Burek uses cooking oil. USDA generic vegetable oil 2710180 is a representative estimate.
+# https://www.themealdb.com/api/json/v1/1/lookup.php?i=53060
+recipe:themealdb-53060|oil	g|vegetable oil	1
+# Fish stew uses one baguette, sliced. FNDDS 2707610 gives 324 g for a standard 22-inch baguette.
+# https://www.olivemagazine.com/recipes/one-pots/portuguese-fish-stew-caldeirada-de-peixe/
+recipe:themealdb-53045|baguette	pc|Bread, French or Vienna	324
+# Rendang author specifies a 2-inch cinnamon stick and cardamom pods.
+# VA estimates 1.5-inch cinnamon stick per tsp ground, and 12 dehusked pods per tsp ground.
+# Scale to the recipe length assuming equal thickness. USDA 171320 and 170919: 2.6 and 2 g/tsp.
+# USDA 170580 provides unsweetened coconut cream at 240 g/cup, as specified by the recipe author.
+# https://rasamalaysia.com/beef-rendang-recipe-rendang-daging/
+# https://www.va.gov/files/2023-09/Herb%20and%20Spice%20conversions.pdf
+recipe:themealdb-53053|cinnamon stick	pc|Spices, cinnamon, ground	3.4666666667
+recipe:themealdb-53053|cardamom	pc|Spices, cardamom	0.1666666667
+recipe:themealdb-53053|coconut cream	cup|Nuts, coconut cream, raw (liquid expressed from grated meat)	240
+# Dal Fry: turmeric is measured as ground spice; USDA 172231 reports 3 g/tsp.
+# VA lists 1 tsp whole mustard seeds as 1.5 tsp ground; USDA 170929 reports 2 g/tsp ground.
+# https://manjulaskitchen.com/dal-fry-dal-tadka/
+# https://www.va.gov/files/2023-09/Herb%20and%20Spice%20conversions.pdf
+recipe:themealdb-52785|turmeric	tsp|Spices, turmeric, ground	3
+recipe:themealdb-52785|mustard seeds	tsp|Spices, mustard seed, ground	3
+# Dried bay leaf: VA estimates 1 leaf as 1/4 tsp ground; USDA 170917 gives 0.6 g/tsp crumbled.
+# https://www.va.gov/files/2023-09/Herb%20and%20Spice%20conversions.pdf
+bay leaf	pc	0.15
+# Hon-mirin, Japan MEXT food 16025. Trace fat is represented as 0 for the estimate.
+# https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=16_16025_6&MODE=0
+# MAFF recipe uses 6 g per teaspoon: https://www.maff.go.jp/j/syokuiku/gekkan/r04/attach/pdf/r04_3-7.pdf
+mirin	kcal_per_100g	241
+mirin	protein_per_100g	0.3
+mirin	carbs_per_100g	43.2
+mirin	fat_per_100g	0
+mirin	tsp	6
+# The Rendang author suggests 1/4 tsp ground in place of three whole cloves.
+# USDA 171321 reports 2.1 g/tsp ground; 0.525 g divided among the three cloves.
+# https://rasamalaysia.com/beef-rendang-recipe-rendang-daging/comment-page-20/
+recipe:themealdb-53053|cloves	pc|Spices, cloves, ground	0.175
+# The Rendang author specifies 6 makrut lime leaves; the import labels them Lime.
+# https://rasamalaysia.com/beef-rendang-recipe-rendang-daging/
+# ASEAN Food Composition Tables AAN45 (Citrus hystrix, leaf), per 100 g.
+# https://inmu.mahidol.ac.th/aseanfoods/doc/OnlineASEAN_FCD_V1_2014.pdf
+# Maliwan Thai Cooking Class lists 2 fresh leaves as 2 g in Kaeng Phed Ped Yang.
+# https://www.maliwancooking.com/Pages/Recipe/files/RedCurryWithRoastedDuck.pdf
+recipe:themealdb-53053|lime	pc|makrut lime leaves	1
+makrut lime leaves	kcal_per_100g	137
+makrut lime leaves	protein_per_100g	5.5
+makrut lime leaves	carbs_per_100g	21.7
+makrut lime leaves	fat_per_100g	3.1

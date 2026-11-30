@@ -12,6 +12,8 @@ import entity.Recipe;
  */
 public final class OnlineRecipe {
 
+    private static final String IMPORTED_RECIPE_PREFIX = "themealdb-";
+
     public static final String SOURCE_NAME = "TheMealDB";
     public static final String ATTRIBUTION =
             "Recipe data from TheMealDB (https://www.themealdb.com).";
@@ -65,7 +67,11 @@ public final class OnlineRecipe {
      * Id stored for an imported meal. Selection uses this to find the saved copy.
      */
     public static String idForMeal(String mealId) {
-        return "themealdb-" + mealId;
+        return IMPORTED_RECIPE_PREFIX + mealId;
+    }
+
+    public static boolean isImportedRecipeId(String recipeId) {
+        return recipeId != null && recipeId.startsWith(IMPORTED_RECIPE_PREFIX);
     }
 
     public String recipeId() {

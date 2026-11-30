@@ -20,6 +20,7 @@ import use_case.view_nutrition.ViewNutritionOutputData;
 import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
+import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
 
 class ViewNutritionPresentationTest {
 
@@ -39,6 +40,50 @@ class ViewNutritionPresentationTest {
         assertFalse(viewModel.isLoading());
         assertTrue(viewModel.getStatusMessage().contains("Estimated: Olive Oil."));
         assertFalse(viewModel.getStatusMessage().contains("uses an estimated weight"));
+    }
+
+    @Test
+    void estimatedServingIsLabelledWithoutMarkingRecipeTotalsEstimated() {
+        final ViewNutritionViewModel viewModel = new ViewNutritionViewModel();
+        final ViewNutritionPresenter presenter = new ViewNutritionPresenter(viewModel);
+        final NutritionValues total = new NutritionValues(600.0, 30.0, 90.0, 18.0);
+        final NutritionValues perServing = new NutritionValues(100.0, 5.0, 15.0, 3.0);
+        final IngredientBreakdown ingredient = new IngredientBreakdown(
+                "Pasta", 100.0, "g", total, DataStatus.AVAILABLE,
+                false, false, null);
+        final ViewNutritionOutputData output = new ViewNutritionOutputData(
+                0L, "recipe-1", "Pasta", 6, ServingProvenance.ESTIMATED,
+                total, perServing, Collections.singletonList(ingredient),
+                Collections.emptyList(), true, true, false);
+
+        presenter.prepareSuccessView(output);
+
+        assertEquals("Estimated servings: 6", viewModel.getServings());
+        assertEquals("600 kcal", viewModel.getTotalValues()[0]);
+        assertEquals("~100 kcal", viewModel.getPerServingValues()[0]);
+        assertTrue(viewModel.getStatusMessage().contains(
+                "serving count was estimated from recipe instructions"));
+    }
+
+    @Test
+    void estimatedServingPreservesIncompleteMarkers() {
+        final ViewNutritionViewModel viewModel = new ViewNutritionViewModel();
+        final ViewNutritionPresenter presenter = new ViewNutritionPresenter(viewModel);
+        final NutritionValues total = new NutritionValues(600.0, 30.0, null, 18.0);
+        final NutritionValues perServing = new NutritionValues(100.0, 5.0, null, 3.0);
+        final IngredientBreakdown ingredient = new IngredientBreakdown(
+                "Pasta", 100.0, "g", total, DataStatus.NOT_AVAILABLE,
+                false, false, "Some nutrient values are unavailable for Pasta.");
+        final ViewNutritionOutputData output = new ViewNutritionOutputData(
+                0L, "recipe-1", "Pasta", 6, ServingProvenance.ESTIMATED,
+                total, perServing, Collections.singletonList(ingredient),
+                Collections.emptyList(), false, true, false);
+
+        presenter.prepareSuccessView(output);
+
+        assertEquals("600 kcal*", viewModel.getTotalValues()[0]);
+        assertEquals("~100 kcal*", viewModel.getPerServingValues()[0]);
+        assertEquals("Not Available", viewModel.getPerServingValues()[2]);
     }
 
     @Test

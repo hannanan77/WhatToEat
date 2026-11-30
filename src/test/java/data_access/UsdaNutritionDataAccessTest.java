@@ -1,8 +1,12 @@
 package data_access;
 
+import java.io.OutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -11,7 +15,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.sun.net.httpserver.HttpServer;
 import entity.Ingredient;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import use_case.view_nutrition.IngredientNutritionData;
 
@@ -39,9 +46,11 @@ class UsdaNutritionDataAccessTest {
                 + nutrient(1005, "G", 28.2) + ","
                 + nutrient(1004, "G", 0.3) + "]}]}";
         AtomicReference<String> requestedUrl = new AtomicReference<>();
+        AtomicReference<String> requestedBody = new AtomicReference<>();
         UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
-                "test-key", url -> {
+                "test-key", (url, requestBody) -> {
             requestedUrl.set(url);
+            requestedBody.set(requestBody);
             return response;
         });
 
@@ -57,10 +66,80 @@ class UsdaNutritionDataAccessTest {
         assertFalse(nutrition.isEstimatedNutritionData());
         assertTrue(nutrition.getNote().contains("Rice, brown, cooked"));
         assertTrue(nutrition.getNote().contains("FDC ID 123"));
-        assertTrue(requestedUrl.get().contains("api_key=test-key"));
-        assertTrue(requestedUrl.get().contains("query=brown+rice"));
-        assertTrue(requestedUrl.get().contains("pageSize=25"));
+        assertEquals(UsdaNutritionDataAccess.SEARCH_URL + "?api_key=test-key",
+                requestedUrl.get());
         assertFalse(requestedUrl.get().contains("dataType="));
+
+        JSONObject searchRequest = new JSONObject(requestedBody.get());
+        assertEquals("brown rice", searchRequest.getString("query"));
+        assertEquals(20, searchRequest.getInt("pageSize"));
+        JSONArray dataTypes = searchRequest.getJSONArray("dataType");
+        assertEquals(3, dataTypes.length());
+        assertEquals("Foundation", dataTypes.getString(0));
+        assertEquals("SR Legacy", dataTypes.getString(1));
+        assertEquals("Survey (FNDDS)", dataTypes.getString(2));
+    }
+
+    @Test
+    void testHttpSearchUsesPostWithJsonContentType() throws Exception {
+        AtomicReference<String> method = new AtomicReference<>();
+        AtomicReference<String> contentType = new AtomicReference<>();
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        server.createContext("/fdc/v1/foods/search", exchange -> {
+            method.set(exchange.getRequestMethod());
+            contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8));
+            byte[] response = "{\"foods\":[]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(response);
+            }
+        });
+        server.start();
+
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort()
+                    + "/fdc/v1/foods/search?api_key=test-key";
+            String body = new JSONObject().put("query", "rice").toString();
+
+            assertEquals("{\"foods\":[]}\n",
+                    UsdaNutritionDataAccess.post(url, body));
+            assertEquals("POST", method.get());
+            assertEquals("application/json", contentType.get());
+            assertEquals("rice", new JSONObject(requestBody.get()).getString("query"));
+        }
+        finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void testHttpFoodDetailsUsesGet() throws Exception {
+        AtomicReference<String> method = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        server.createContext("/fdc/v1/food/90", exchange -> {
+            method.set(exchange.getRequestMethod());
+            byte[] response = "{\"foodPortions\":[]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(response);
+            }
+        });
+        server.start();
+
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort()
+                    + "/fdc/v1/food/90?api_key=test-key";
+
+            assertEquals("{\"foodPortions\":[]}",
+                    UsdaNutritionDataAccess.get(url));
+            assertEquals("GET", method.get());
+        }
+        finally {
+            server.stop(0);
+        }
     }
 
     @Test
@@ -79,6 +158,122 @@ class UsdaNutritionDataAccessTest {
         assertEquals(5.4, nutrition.getProteinGPer100g(), TOLERANCE);
         assertNull(nutrition.getCarbohydratesGPer100g());
         assertNull(nutrition.getFatGPer100g());
+    }
+
+    @Test
+    void testSelectedFoodExposesReliableHouseholdAndCountPortionWeights() {
+        String searchResponse = foods(food(90, "Garlic, raw", "SR Legacy",
+                completeNutrients(149.0, 6.4, 33.1, 0.5)));
+        String detailsResponse = "{\"fdcId\":90,\"foodPortions\":["
+                + "{\"disseminationText\":\"1 clove\",\"gramWeight\":3.0},"
+                + "{\"disseminationText\":\"1 tbsp\",\"gramWeight\":8.5},"
+                + "{\"disseminationText\":\"1 cup pieces\","
+                + "\"gramWeight\":136.0}]}";
+        AtomicInteger searchRequests = new AtomicInteger();
+        AtomicInteger detailRequests = new AtomicInteger();
+        AtomicReference<String> detailsUrl = new AtomicReference<>();
+        UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
+                "key", (url, body) -> {
+            searchRequests.incrementAndGet();
+            return searchResponse;
+        }, url -> {
+            detailRequests.incrementAndGet();
+            detailsUrl.set(url);
+            return detailsResponse;
+        });
+
+        IngredientNutritionData nutrition =
+                dataAccess.findNutritionWithPortions("Garlic").orElseThrow();
+
+        assertEquals(3.0,
+                nutrition.getPortionWeightG("clove").orElseThrow(), TOLERANCE);
+        assertEquals(8.5,
+                nutrition.getPortionWeightG("tbsp").orElseThrow(), TOLERANCE);
+        assertEquals(136.0,
+                nutrition.getPortionWeightG("cup").orElseThrow(), TOLERANCE);
+        assertEquals("clove",
+                nutrition.getUnambiguousCountPortionUnit().orElseThrow());
+        assertEquals(UsdaNutritionDataAccess.FOOD_DETAILS_URL
+                + "90?api_key=key", detailsUrl.get());
+
+        dataAccess.findNutritionWithPortions(" garlic ");
+        assertEquals(1, searchRequests.get());
+        assertEquals(1, detailRequests.get());
+    }
+
+    @Test
+    void testConflictingCountSizesDoNotInventAUniversalPieceWeight() {
+        String searchResponse = foods(food(91, "Peppers, sweet, red, raw",
+                "Foundation", completeNutrients(31.0, 1.0, 6.0, 0.3)));
+        String detailsResponse = "{\"fdcId\":91,\"foodPortions\":["
+                + "{\"disseminationText\":\"1 small\",\"gramWeight\":74.0},"
+                + "{\"disseminationText\":\"1 large\",\"gramWeight\":164.0}]}";
+        UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
+                "key", (url, body) -> searchResponse, url -> detailsResponse);
+
+        IngredientNutritionData nutrition = dataAccess
+                .findNutritionWithPortions("Red sweet peppers").orElseThrow();
+
+        assertTrue(nutrition.getCountPortionWeightG("pc").isEmpty());
+        assertTrue(nutrition.getUnambiguousCountPortionWeightG().isEmpty());
+    }
+
+    @Test
+    void testMediumPortionProvidesDocumentedTypicalPieceWeight() {
+        String searchResponse = foods(food(92, "Tomatoes, red, ripe, raw",
+                "Foundation", completeNutrients(18.0, 0.9, 3.9, 0.2)));
+        String detailsResponse = "{\"fdcId\":92,\"foodPortions\":["
+                + "{\"disseminationText\":\"1 small\",\"gramWeight\":91.0},"
+                + "{\"disseminationText\":\"1 medium\",\"gramWeight\":123.0},"
+                + "{\"disseminationText\":\"1 large\",\"gramWeight\":182.0}]}";
+        UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
+                "key", (url, body) -> searchResponse, url -> detailsResponse);
+
+        IngredientNutritionData nutrition = dataAccess
+                .findNutritionWithPortions("Tomatoes", Set.of("pc"))
+                .orElseThrow();
+
+        assertEquals(123.0,
+                nutrition.getPortionWeightG("pc").orElseThrow(), TOLERANCE);
+    }
+
+    @Test
+    void testSearchPortionAvoidsUnnecessaryFoodDetailsRequest() {
+        String response = "{\"foods\":[{\"fdcId\":93,"
+                + "\"description\":\"Flour, raw\","
+                + "\"dataType\":\"Foundation\","
+                + "\"foodMeasures\":[{\"amount\":1,"
+                + "\"measureUnitName\":\"cup\",\"gramWeight\":120}],"
+                + "\"foodNutrients\":["
+                + completeNutrients(364.0, 10.0, 76.0, 1.0) + "]}]}";
+        AtomicInteger detailRequests = new AtomicInteger();
+        UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
+                "key", (url, body) -> response, url -> {
+                    detailRequests.incrementAndGet();
+                    return "{}";
+                });
+
+        IngredientNutritionData nutrition = dataAccess
+                .findNutritionWithPortions("Flour", Set.of("cup"))
+                .orElseThrow();
+
+        assertEquals(120.0,
+                nutrition.getPortionWeightG("cup").orElseThrow(), TOLERANCE);
+        assertEquals(0, detailRequests.get());
+    }
+
+    @Test
+    void testSeasoningClassificationComesFromUsdaFoodCategory() {
+        String response = "{\"foods\":[{\"fdcId\":94,"
+                + "\"description\":\"Pepper, black, raw\","
+                + "\"dataType\":\"Foundation\","
+                + "\"foodCategory\":\"Spices and Herbs\","
+                + "\"foodNutrients\":["
+                + completeNutrients(251.0, 10.4, 64.0, 3.3) + "]}]}";
+        UsdaNutritionDataAccess dataAccess =
+                new UsdaNutritionDataAccess("key", url -> response);
+
+        assertTrue(dataAccess.findNutrition("Pepper").orElseThrow().isSeasoning());
     }
 
     @Test
@@ -112,6 +307,8 @@ class UsdaNutritionDataAccessTest {
         String response = foods(
                 food(10, "Peanut butter, smooth", "Foundation",
                         completeNutrients(598.0, 22.2, 22.3, 51.4)),
+                food(11, "Butter, NFS", "Survey (FNDDS)",
+                        completeNutrients(717.0, 0.85, 0.06, 81.1)),
                 food(1932883, "BUTTER", "Branded",
                         completeNutrients(714.0, 0.0, 0.0, 78.6))
         );
@@ -125,8 +322,8 @@ class UsdaNutritionDataAccessTest {
         IngredientNutritionData nutrition =
                 dataAccess.findNutrition("Butter").orElseThrow();
 
-        assertEquals(714.0, nutrition.getCaloriesKcalPer100g(), TOLERANCE);
-        assertTrue(nutrition.getNote().contains("FDC ID 1932883"));
+        assertEquals(717.0, nutrition.getCaloriesKcalPer100g(), TOLERANCE);
+        assertTrue(nutrition.getNote().contains("FDC ID 11"));
         assertFalse(nutrition.getNote().contains("Peanut butter"));
         assertEquals(1, requestCount.get());
     }
@@ -142,11 +339,11 @@ class UsdaNutritionDataAccessTest {
                         completeNutrients(250.0, 1.0, 12.0, 22.0))
         );
         AtomicInteger requestCount = new AtomicInteger();
-        AtomicReference<String> requestedUrl = new AtomicReference<>();
+        AtomicReference<String> requestedBody = new AtomicReference<>();
         UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
-                "key", url -> {
+                "key", (url, requestBody) -> {
             requestCount.incrementAndGet();
-            requestedUrl.set(url);
+            requestedBody.set(requestBody);
             return response;
         });
 
@@ -156,7 +353,25 @@ class UsdaNutritionDataAccessTest {
         assertEquals(900.0, nutrition.getCaloriesKcalPer100g(), TOLERANCE);
         assertTrue(nutrition.getNote().contains("FDC ID 2710186"));
         assertEquals(1, requestCount.get());
-        assertTrue(requestedUrl.get().contains("query=olive+oil"));
+        assertEquals("olive oil",
+                new JSONObject(requestedBody.get()).getString("query"));
+    }
+
+    @Test
+    void testFilteredVegetableOilResponseSelectsSurveyFood() {
+        String response = foods(
+                food(2710180, "Vegetable oil, NFS", "Survey (FNDDS)",
+                        completeNutrients(884.0, 0.0, 0.0, 100.0))
+        );
+        UsdaNutritionDataAccess dataAccess =
+                new UsdaNutritionDataAccess("key", url -> response);
+
+        IngredientNutritionData nutrition =
+                dataAccess.findNutrition("Vegetable oil").orElseThrow();
+
+        assertEquals(884.0, nutrition.getCaloriesKcalPer100g(), TOLERANCE);
+        assertTrue(nutrition.getNote().contains("Vegetable oil, NFS"));
+        assertTrue(nutrition.getNote().contains("FDC ID 2710180"));
     }
 
     @Test
@@ -181,6 +396,38 @@ class UsdaNutritionDataAccessTest {
     }
 
     @Test
+    void testGenericChickenRejectsCompositeDishAndSelectsBasicFood() {
+        String response = foods(
+                food(2708589, "Chimichanga, chicken", "Survey (FNDDS)",
+                        completeNutrients(304.0, 12.5, 25.76, 16.42)),
+                food(171052, "Chicken, broilers or fryers, meat only, raw",
+                        "SR Legacy", completeNutrients(119.0, 21.39, 0.0, 3.08))
+        );
+        UsdaNutritionDataAccess dataAccess =
+                new UsdaNutritionDataAccess("key", url -> response);
+
+        IngredientNutritionData nutrition =
+                dataAccess.findNutrition("Chicken").orElseThrow();
+
+        assertEquals(119.0, nutrition.getCaloriesKcalPer100g(), TOLERANCE);
+        assertEquals(0.0, nutrition.getCarbohydratesGPer100g(), TOLERANCE);
+        assertTrue(nutrition.getNote().contains("meat only, raw"));
+        assertTrue(nutrition.getNote().contains("FDC ID 171052"));
+    }
+
+    @Test
+    void testGenericChickenDoesNotFallBackToCompositeDish() {
+        String response = foods(
+                food(2708589, "Chimichanga, chicken", "Survey (FNDDS)",
+                        completeNutrients(304.0, 12.5, 25.76, 16.42))
+        );
+        UsdaNutritionDataAccess dataAccess =
+                new UsdaNutritionDataAccess("key", url -> response);
+
+        assertTrue(dataAccess.findNutrition("Chicken").isEmpty());
+    }
+
+    @Test
     void testExplicitCookedChickenBreastPrefersCookedPreparation() {
         String response = foods(
                 food(60, "Chicken, broilers or fryers, breast, meat only, raw",
@@ -200,7 +447,7 @@ class UsdaNutritionDataAccessTest {
     }
 
     @Test
-    void testExactBrandedChickenBreastIsAcceptedWhenItIsTheOnlyBasicMatch() {
+    void testBrandedFoodIsNotUsedAsABasicIngredientMatch() {
         String response = foods(
                 food(2187885, "CHICKEN BREAST", "Branded",
                         completeNutrients(165.0, 20.4, 1.06, 8.1)),
@@ -214,12 +461,8 @@ class UsdaNutritionDataAccessTest {
             return response;
         });
 
-        IngredientNutritionData nutrition =
-                dataAccess.findNutrition("Chicken breast").orElseThrow();
-
-        assertEquals(165.0, nutrition.getCaloriesKcalPer100g(), TOLERANCE);
-        assertTrue(nutrition.getNote().contains("FDC ID 2187885"));
-        assertEquals(1, requestCount.get());
+        assertTrue(dataAccess.findNutrition("Chicken breast").isEmpty());
+        assertEquals(2, requestCount.get());
     }
 
     @Test
@@ -377,6 +620,24 @@ class UsdaNutritionDataAccessTest {
     }
 
     @Test
+    void testClientAndRateLimitStatusesPropagateClearly() {
+        for (int status : new int[]{400, 401, 403, 429}) {
+            UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
+                    "key", url -> {
+                throw new IOException(
+                        "USDA FoodData Central returned status " + status + ".");
+            });
+
+            UncheckedIOException exception = assertThrows(
+                    UncheckedIOException.class,
+                    () -> dataAccess.findNutrition("rice"));
+
+            assertTrue(exception.getCause().getMessage().contains(
+                    "status " + status));
+        }
+    }
+
+    @Test
     void testMissingApiKeyFailsClearly() {
         UsdaNutritionDataAccess dataAccess =
                 new UsdaNutritionDataAccess(" ", url -> "{\"foods\":[]}");
@@ -399,7 +660,46 @@ class UsdaNutritionDataAccessTest {
         dataAccess.findNutrition("Rice");
         dataAccess.findNutrition(" rice ");
 
+        assertEquals(2, requestCount.get());
+    }
+
+    @Test
+    void testUnicodeAccentsAreNormalizedForSearchAndCache() {
+        AtomicInteger requestCount = new AtomicInteger();
+        AtomicReference<String> requestedQuery = new AtomicReference<>();
+        String response = foods(
+                food(77, "Gruyere, raw", "Foundation",
+                        completeNutrients(413.0, 29.8, 0.4, 32.3)));
+        UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess(
+                "key", (url, requestBody) -> {
+                    requestCount.incrementAndGet();
+                    requestedQuery.set(new JSONObject(requestBody).getString("query"));
+                    return response;
+                });
+
+        assertTrue(dataAccess.findNutrition("Gruyère").isPresent());
+        assertTrue(dataAccess.findNutrition("Gruyere").isPresent());
+
+        assertEquals("gruyere", requestedQuery.get());
         assertEquals(1, requestCount.get());
+    }
+
+    @Test
+    void testLeadingCategoryDescriptionCanMatchGruyere() {
+        String response = foods(
+                food(78, "Cheese, Gruyere", "SR Legacy",
+                        completeNutrients(413.0, 29.8, 0.4, 32.3)),
+                food(79, "Cheese, Gruyere", "Survey (FNDDS)",
+                        completeNutrients(413.0, 29.8, 0.4, 32.3)));
+        UsdaNutritionDataAccess dataAccess =
+                new UsdaNutritionDataAccess("key", url -> response);
+
+        IngredientNutritionData nutrition =
+                dataAccess.findNutrition("Gruyère").orElseThrow();
+
+        assertEquals(413.0, nutrition.getCaloriesKcalPer100g(), TOLERANCE);
+        assertTrue(nutrition.getNote().contains("Cheese, Gruyere"));
+        assertTrue(nutrition.getNote().contains("FDC ID 78"));
     }
 
     @Test
@@ -432,7 +732,7 @@ class UsdaNutritionDataAccessTest {
 
             assertTrue(first.get(2, TimeUnit.SECONDS).isEmpty());
             assertTrue(second.get(2, TimeUnit.SECONDS).isEmpty());
-            assertEquals(1, requestCount.get());
+            assertEquals(2, requestCount.get());
         }
         finally {
             releaseRequest.countDown();
@@ -459,6 +759,16 @@ class UsdaNutritionDataAccessTest {
                 new Ingredient("Butter", 1.0, "tablespoon"), 14.2);
         assertEstimatedWeight(dataAccess,
                 new Ingredient("Unsalted Butter", 0.5, "cup"), 113.6);
+        assertEstimatedWeight(dataAccess,
+                new Ingredient("Garlic", 3.0, "clove"), 9.0);
+        assertEstimatedWeight(dataAccess,
+                new Ingredient("Ginger", 1.0, "tbsp"), 6.0);
+        assertEstimatedWeight(dataAccess,
+                new Ingredient("Soy Sauce", 2.0, "tbsp"), 32.0);
+        assertEstimatedWeight(dataAccess,
+                new Ingredient("Granulated Sugar", 2.0, "tsp"), 8.4);
+        assertEstimatedWeight(dataAccess,
+                new Ingredient("Vegetable Oil", 1.0 / 3.0, "cup"), 218.0 / 3.0);
     }
 
     @Test
@@ -471,7 +781,7 @@ class UsdaNutritionDataAccessTest {
         assertTrue(dataAccess.estimateWeightInGrams(
                 new Ingredient("Garlic", 1.0, "piece")).isEmpty());
         assertTrue(dataAccess.estimateWeightInGrams(
-                new Ingredient("Vegetable Oil", 1.0, "tbsp")).isEmpty());
+                new Ingredient("Lemon", 1.0, "cup")).isEmpty());
         assertTrue(dataAccess.estimateWeightInGrams(
                 new Ingredient("Olive Oil", 1.0, "piece")).isEmpty());
     }

@@ -138,6 +138,58 @@ class ViewNutritionViewTest {
     }
 
     @Test
+    void legacyMeasurementStringsDisplayConciseUnitsInTheTable() throws Exception {
+        final FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        final List<Ingredient> ingredients = List.of(
+                new Ingredient("Chicken", 450.0, "grams Boneless skin"),
+                new Ingredient("Ginger", 1.0, "tablespoons finely chopped"),
+                new Ingredient("Garlic", 3.0, "cloves minced"),
+                new Ingredient("Onion", 1.0, "pieces diced")
+        );
+        for (Ingredient ingredient : ingredients) {
+            dataAccess.addNutrition(ingredient.getName(), completeNutrition());
+        }
+        dataAccess.addEstimatedWeight("Ginger", 6.0);
+        dataAccess.addEstimatedWeight("Garlic", 9.0);
+        dataAccess.addEstimatedWeight("Onion", 110.0);
+
+        final RenderedNutrition rendered = render(recipe(ingredients), dataAccess);
+        final JTable table = component(rendered.view, "nutrition-ingredient-table",
+                JTable.class);
+
+        assertEquals("g", table.getValueAt(0, 2));
+        assertEquals("tbsp", table.getValueAt(1, 2));
+        assertEquals("clove", table.getValueAt(2, 2));
+        assertEquals("pc", table.getValueAt(3, 2));
+        assertEquals("Chicken", table.getValueAt(0, 0));
+        assertEquals("grams Boneless skin", ingredients.get(0).getUnit());
+    }
+
+    @Test
+    void nonQuantitativeMeasurementsRemainReadableAndUnavailable() throws Exception {
+        final List<Ingredient> ingredients = List.of(
+                new Ingredient("Salt", null, "to taste"),
+                new Ingredient("Pepper", null, "a pinch"),
+                new Ingredient("Unknown seasoning", null, "unspecified")
+        );
+
+        final RenderedNutrition rendered = render(
+                recipe(ingredients), new FakeNutritionDataAccess());
+        final JTable table = component(rendered.view, "nutrition-ingredient-table",
+                JTable.class);
+
+        assertEquals("—", table.getValueAt(0, 1));
+        assertEquals("to taste", table.getValueAt(0, 2));
+        assertEquals("Not Available", table.getValueAt(0, 7));
+        assertEquals("—", table.getValueAt(1, 1));
+        assertEquals("a pinch", table.getValueAt(1, 2));
+        assertEquals("Not Available", table.getValueAt(1, 7));
+        assertEquals("Unknown", table.getValueAt(2, 1));
+        assertEquals("unspecified", table.getValueAt(2, 2));
+        assertEquals("Not Available", table.getValueAt(2, 7));
+    }
+
+    @Test
     void completeEstimatedNutritionUsesAnEstimateNoticeButNotAPartialWarning()
             throws Exception {
         final FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();

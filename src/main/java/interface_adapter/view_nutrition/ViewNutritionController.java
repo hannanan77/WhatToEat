@@ -1,7 +1,7 @@
 package interface_adapter.view_nutrition;
 
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.SwingWorker;
 
@@ -16,7 +16,8 @@ public class ViewNutritionController {
 
     private final ViewNutritionInputBoundary viewNutritionInteractor;
     private final ViewNutritionViewModel viewModel;
-    private final AtomicLong requestSequence = new AtomicLong();
+    private long requestSequence;
+    private SwingWorker<Void, Void> currentWorker;
 
     public ViewNutritionController(ViewNutritionInputBoundary viewNutritionInteractor,
                                    ViewNutritionViewModel viewModel) {
@@ -24,8 +25,8 @@ public class ViewNutritionController {
         this.viewModel = Objects.requireNonNull(viewModel);
     }
 
-    public void execute(Recipe selectedRecipe) {
-        final long requestId = requestSequence.incrementAndGet();
+    public synchronized void execute(Recipe selectedRecipe) {
+        final long requestId = ++requestSequence;
         final ViewNutritionInputData inputData =
                 new ViewNutritionInputData(requestId, selectedRecipe);
         final String recipeName = selectedRecipe == null
@@ -33,20 +34,45 @@ public class ViewNutritionController {
         final Integer servings = selectedRecipe == null
                 ? null : selectedRecipe.getServings();
         viewModel.setLoading(requestId, recipeName, servings);
+        cancelWorker();
 
         // USDA requests run away from the Swing event thread.
-        new SwingWorker<Void, Void>() {
+        currentWorker = new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
                 viewNutritionInteractor.execute(inputData);
                 return null;
             }
-        }.execute();
+
+            @Override
+            protected void done() {
+                if (isCancelled()) {
+                    return;
+                }
+                try {
+                    get();
+                }
+                catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                }
+                catch (ExecutionException exception) {
+                    viewModel.setError(requestId, "Nutrition information could not be retrieved.");
+                }
+            }
+        };
+        currentWorker.execute();
     }
 
-    /** Invalidates a request that may still be finishing in the background. */
-    public void cancelCurrentRequest() {
-        final long requestId = requestSequence.incrementAndGet();
-        viewModel.invalidateRequest(requestId);
+    /** Stops waiting and invalidates results for the closed dialog. */
+    public synchronized void cancelCurrentRequest() {
+        viewModel.invalidateRequest(++requestSequence);
+        cancelWorker();
+    }
+
+    private void cancelWorker() {
+        if (currentWorker != null) {
+            currentWorker.cancel(true);
+            currentWorker = null;
+        }
     }
 }

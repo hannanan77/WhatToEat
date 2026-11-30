@@ -1,0 +1,179 @@
+?class	?parent	?type	?label
+# Original vocabulary: FoodOn by the FoodOn contributors, CC BY 4.0.
+# https://github.com/FoodOntology/foodon/blob/master/foodon-synonyms.tsv
+# https://creativecommons.org/licenses/by/4.0/
+# Bundled FoodOn TSV is unchanged. The rows below are WhatToEat extensions.
+# Local IDs are urn:whattoeat:food:*. Parent links to non-root classes are broader estimates.
+# UK PRiF 2016 Q2, annex p. 74, lists baby plum tomatoes under plum.
+# https://assets.publishing.service.gov.uk/media/5a7f3294e5274a2e87db4644/pesticide-residues-quarter2-2016-brand-name-annex.pdf
+<urn:whattoeat:food:baby-plum-tomato>		"label"	"baby plum tomato"@en
+<urn:whattoeat:food:baby-plum-tomato>	<http://purl.obolibrary.org/obo/FOODON_00003756>		
+# USDA FoodData Central generic and preparation-specific food descriptions.
+# https://fdc.nal.usda.gov/download-datasets/
+# EU Mozzarella Tradizionale specification documents the ball form.
+# https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:52020XC1208(05)
+# USDA AMS A-A-20062F and SR Legacy pasta records document the listed shapes.
+# https://www.ams.usda.gov/sites/default/files/media/A-A-20062E_Pasta_Products.pdf
+<urn:whattoeat:food:basil-fresh>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:basil-fresh>		"label"	"basil fresh"@en
+<urn:whattoeat:food:basil-fresh>		"synonym (exact)"	"fresh basil"@en
+<urn:whattoeat:food:olive-oil>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:olive-oil>		"label"	"olive oil"@en
+<urn:whattoeat:food:olive-oil>		"synonym (exact)"	"oil, olive, salad or cooking"@en
+<urn:whattoeat:food:mozzarella>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:mozzarella>		"label"	"mozzarella"@en
+<urn:whattoeat:food:mozzarella>		"synonym (exact)"	"mozzarella cheese"@en
+<urn:whattoeat:food:mozzarella>		"synonym (exact)"	"cheese, mozzarella, NFS"@en
+<urn:whattoeat:food:tuna-raw>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:tuna-raw>		"label"	"tuna raw"@en
+<urn:whattoeat:food:tuna-raw>		"synonym (exact)"	"tuna"@en
+<urn:whattoeat:food:tuna-raw>		"synonym (exact)"	"fish, tuna, raw"@en
+<urn:whattoeat:food:tuna-cooked>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:tuna-cooked>		"label"	"tuna cooked"@en
+<urn:whattoeat:food:tuna-cooked>		"synonym (exact)"	"fish, tuna, cooked"@en
+<urn:whattoeat:food:tuna-canned>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:tuna-canned>		"label"	"tuna canned"@en
+<urn:whattoeat:food:tuna-canned>		"synonym (exact)"	"fish, tuna, canned"@en
+<urn:whattoeat:food:black-pepper>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:black-pepper>		"label"	"black pepper"@en
+<urn:whattoeat:food:black-pepper>		"synonym (exact)"	"spices, pepper, black"@en
+<urn:whattoeat:food:pepper>		"label"	"pepper"@en
+<urn:whattoeat:food:pepper>	<urn:whattoeat:food:black-pepper>		
+<urn:whattoeat:food:hot-pepper-sauce>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:hot-pepper-sauce>		"label"	"hot pepper sauce"@en
+<urn:whattoeat:food:chilli-sauce>		"label"	"chilli sauce"@en
+<urn:whattoeat:food:chilli-sauce>	<urn:whattoeat:food:hot-pepper-sauce>		
+<urn:whattoeat:food:chili-sauce>		"label"	"chili sauce"@en
+<urn:whattoeat:food:chili-sauce>	<urn:whattoeat:food:hot-pepper-sauce>		
+<urn:whattoeat:food:pasta-dry>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:pasta-dry>		"label"	"pasta dry"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"pasta"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"farfalle"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"bow tie pasta"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"penne"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"rigatoni"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"rotini"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"spaghetti"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"linguine"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"fettuccine"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"vermicelli"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"pasta shells"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"elbow macaroni"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"lasagna"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"lasagne"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"pasta, dry, enriched"@en
+<urn:whattoeat:food:pasta-dry>		"synonym (exact)"	"pasta, dry, unenriched"@en
+<urn:whattoeat:food:pasta-cooked>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:pasta-cooked>		"label"	"pasta cooked"@en
+<urn:whattoeat:food:pasta-cooked>		"synonym (exact)"	"pasta, cooked, enriched, without added salt"@en
+<urn:whattoeat:food:pasta-cooked>		"synonym (exact)"	"pasta, cooked, unenriched, without added salt"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"label"	"whole wheat pasta dry"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat pasta"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat pasta shells"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat farfalle"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat spaghetti"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat penne"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat rotini"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat elbow macaroni"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat lasagna"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"whole wheat lasagne"@en
+<urn:whattoeat:food:whole-wheat-pasta-dry>		"synonym (exact)"	"pasta, whole-wheat, dry (Includes foods for USDA's Food Distribution Program)"@en
+<urn:whattoeat:food:whole-wheat-pasta-cooked>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:whole-wheat-pasta-cooked>		"label"	"whole wheat pasta cooked"@en
+<urn:whattoeat:food:whole-wheat-pasta-cooked>		"synonym (exact)"	"pasta, whole-wheat, cooked (Includes foods for USDA's Food Distribution Program)"@en
+# Joined English spelling for the FoodOn ginger-root term and USDA Ginger root, raw.
+<http://purl.obolibrary.org/obo/FOODON_00003717>		"synonym (exact)"	"gingerroot"@en
+# FoodOn's EFSA class FOODON_03540040 lists jasmine rice as long-grain rice.
+# Its ordinary fallback is long-grain white rice (uncooked); preparation remains explicit.
+<urn:whattoeat:food:jasmine-rice>	<http://purl.obolibrary.org/obo/FOODON_03000273>		
+<urn:whattoeat:food:jasmine-rice>		"label"	"jasmine rice"@en
+# Codex CXS 210-1999 names sesame seed oil and sesame oil as the same oil.
+# https://www.fao.org/4/Y2774E/y2774e04.htm
+<http://purl.obolibrary.org/obo/FOODON_03304152>		"synonym (exact)"	"sesame seed oil"@en
+# USDA FDC 174277 and FNDDS 2707442 document ordinary soy sauce (shoyu).
+<urn:whattoeat:food:soy-sauce>	<http://purl.obolibrary.org/obo/FOODON_03301115>		
+<urn:whattoeat:food:soy-sauce>		"label"	"soy sauce"@en
+<urn:whattoeat:food:soy-sauce>		"synonym (exact)"	"soy sauce made from soy and wheat (shoyu)"@en
+# The unspecific noodle query can use the ready-to-eat survey description (FDC 2708352).
+<http://purl.obolibrary.org/obo/FOODON_03306944>		"synonym (exact)"	"noodles, cooked"@en
+# TheMealDB ingredient names and verified USDA FoodData Central identities.
+# Raw red and green hot peppers: SR Legacy 170106 and 170497.
+<urn:whattoeat:food:red-chili-pepper-raw>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:red-chili-pepper-raw>		"label"	"red chili pepper raw"@en
+<urn:whattoeat:food:red-chili-pepper-raw>		"synonym (exact)"	"red chilli"@en
+<urn:whattoeat:food:red-chili-pepper-raw>		"synonym (exact)"	"red chili"@en
+<urn:whattoeat:food:red-chili-pepper-raw>		"synonym (exact)"	"red chilli pepper"@en
+<urn:whattoeat:food:red-chili-pepper-raw>		"synonym (exact)"	"red chili pepper"@en
+<urn:whattoeat:food:red-chili-pepper-raw>		"synonym (exact)"	"peppers, hot chili, red, raw"@en
+<urn:whattoeat:food:green-chili-pepper-raw>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:green-chili-pepper-raw>		"label"	"green chili pepper raw"@en
+<urn:whattoeat:food:green-chili-pepper-raw>		"synonym (exact)"	"green chilli"@en
+<urn:whattoeat:food:green-chili-pepper-raw>		"synonym (exact)"	"green chili"@en
+<urn:whattoeat:food:green-chili-pepper-raw>		"synonym (exact)"	"green chilli pepper"@en
+<urn:whattoeat:food:green-chili-pepper-raw>		"synonym (exact)"	"green chili pepper"@en
+<urn:whattoeat:food:green-chili-pepper-raw>		"synonym (exact)"	"peppers, hot chili, green, raw"@en
+# SR Legacy 171314 and 172791, and FNDDS 2710168.
+<urn:whattoeat:food:ghee>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:ghee>		"label"	"ghee"@en
+<urn:whattoeat:food:ghee>		"synonym (exact)"	"ghee, clarified butter"@en
+<urn:whattoeat:food:ghee>		"synonym (exact)"	"butter, clarified butter (ghee)"@en
+<urn:whattoeat:food:phyllo-dough>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:phyllo-dough>		"label"	"phyllo dough"@en
+<urn:whattoeat:food:phyllo-dough>		"synonym (exact)"	"filo pastry"@en
+<urn:whattoeat:food:phyllo-dough>		"synonym (exact)"	"filo dough"@en
+<urn:whattoeat:food:phyllo-dough>		"synonym (exact)"	"phyllo pastry"@en
+# SR Legacy 172237 and 169655. Caster sugar is a finer granulated sugar.
+<urn:whattoeat:food:vinegar-distilled>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:vinegar-distilled>		"label"	"vinegar distilled"@en
+<urn:whattoeat:food:vinegar-distilled>		"synonym (exact)"	"white vinegar"@en
+<urn:whattoeat:food:vinegar-distilled>		"synonym (exact)"	"distilled white vinegar"@en
+<urn:whattoeat:food:granulated-sugar>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:granulated-sugar>		"label"	"granulated sugar"@en
+<urn:whattoeat:food:granulated-sugar>		"synonym (exact)"	"sugars, granulated"@en
+<urn:whattoeat:food:caster-sugar>	<urn:whattoeat:food:granulated-sugar>		
+<urn:whattoeat:food:caster-sugar>		"label"	"caster sugar"@en
+<urn:whattoeat:food:caster-sugar>		"synonym (exact)"	"castor sugar"@en
+<urn:whattoeat:food:caster-sugar>		"synonym (exact)"	"superfine sugar"@en
+# Plain Greek yogurt: FDC 330137, 2259794, 170894, 170903 and 171304.
+<urn:whattoeat:food:greek-yogurt-plain>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:greek-yogurt-plain>		"label"	"greek yogurt plain"@en
+<urn:whattoeat:food:greek-yogurt-plain>		"synonym (exact)"	"greek yogurt"@en
+# Fresh culinary herbs, FDC 168573, 169997 and 2709782.
+<urn:whattoeat:food:lemongrass-raw>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:lemongrass-raw>		"label"	"lemon grass raw"@en
+<urn:whattoeat:food:lemongrass-raw>		"synonym (exact)"	"lemongrass raw"@en
+<urn:whattoeat:food:lemongrass-raw>		"synonym (exact)"	"fresh lemongrass"@en
+<urn:whattoeat:food:lemongrass-raw>		"synonym (exact)"	"lemongrass"@en
+<urn:whattoeat:food:lemongrass-raw>		"synonym (exact)"	"lemon grass"@en
+<urn:whattoeat:food:lemongrass-raw>		"synonym (exact)"	"lemongrass stalk"@en
+<urn:whattoeat:food:lemongrass-raw>		"synonym (exact)"	"lemon grass stalk"@en
+<urn:whattoeat:food:lemongrass-raw>		"synonym (exact)"	"lemon grass (citronella), raw"@en
+<urn:whattoeat:food:coriander-leaf-raw>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:coriander-leaf-raw>		"label"	"coriander leaf raw"@en
+<urn:whattoeat:food:coriander-leaf-raw>		"synonym (exact)"	"coriander leaf"@en
+<urn:whattoeat:food:coriander-leaf-raw>		"synonym (exact)"	"fresh coriander"@en
+<urn:whattoeat:food:coriander-leaf-raw>		"synonym (exact)"	"coriander (cilantro) leaves, raw"@en
+<urn:whattoeat:food:coriander-leaf-raw>		"synonym (exact)"	"cilantro raw"@en
+<urn:whattoeat:food:coriander-leaf-raw>		"synonym (exact)"	"cilantro"@en
+# Dry rice stick noodles commonly sold dried. Reference: USDA FDC 169742.
+# Pad See Ew source recipe distinguishes these from fresh flat noodles.
+# https://www.recipetineats.com/uploads/2020/06/Asian-Takeout-eCookbook-RecipeTin-Eats.pdf
+<urn:whattoeat:food:rice-noodles-dry>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:rice-noodles-dry>		"label"	"rice noodles dry"@en
+<urn:whattoeat:food:rice-noodles-dry>		"synonym (exact)"	"dry rice noodles"@en
+<urn:whattoeat:food:rice-noodles-dry>		"synonym (exact)"	"dried rice stick noodles"@en
+<urn:whattoeat:food:rice-noodles-dry>		"synonym (exact)"	"dry rice stick noodles"@en
+<urn:whattoeat:food:rice-stick-noodles>	<urn:whattoeat:food:rice-noodles-dry>		
+<urn:whattoeat:food:rice-stick-noodles>		"label"	"rice stick noodles"@en
+# Unprepared pork bacon, USDA SR Legacy 168277 and FoodOn raw bacon FOODON_03301955.
+<urn:whattoeat:food:bacon-cured-unprepared>	<http://purl.obolibrary.org/obo/FOODON_03301955>		
+<urn:whattoeat:food:bacon-cured-unprepared>		"label"	"bacon cured unprepared"@en
+<urn:whattoeat:food:bacon-cured-unprepared>		"synonym (exact)"	"bacon"@en
+<urn:whattoeat:food:bacon-cured-unprepared>		"synonym (exact)"	"pork, cured, bacon, unprepared"@en
+# Ready-to-serve vegetable broth is a broader weight/nutrition estimate for stock. FDC 171583.
+<urn:whattoeat:food:vegetable-broth>	<http://purl.obolibrary.org/obo/FOODON_00001002>		
+<urn:whattoeat:food:vegetable-broth>		"label"	"vegetable broth"@en
+<urn:whattoeat:food:vegetable-broth>		"synonym (exact)"	"soup, vegetable broth, ready to serve"@en
+<urn:whattoeat:food:vegetable-stock>	<urn:whattoeat:food:vegetable-broth>		
+<urn:whattoeat:food:vegetable-stock>		"label"	"vegetable stock"@en
