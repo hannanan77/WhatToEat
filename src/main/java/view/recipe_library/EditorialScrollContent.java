@@ -14,7 +14,14 @@ import view.UiTheme;
  */
 class EditorialScrollContent extends JPanel implements Scrollable {
 
+    private final boolean stretchWhenShort;
+
     EditorialScrollContent() {
+        this(true);
+    }
+
+    EditorialScrollContent(boolean stretchWhenShort) {
+        this.stretchWhenShort = stretchWhenShort;
         setBackground(EditorialTheme.BACKGROUND);
         setOpaque(true);
     }
@@ -43,7 +50,8 @@ class EditorialScrollContent extends JPanel implements Scrollable {
 
     @Override
     public boolean getScrollableTracksViewportHeight() {
-        return getParent() instanceof JViewport
+        return stretchWhenShort
+                && getParent() instanceof JViewport
                 && getPreferredSize().height <= getParent().getHeight();
     }
 }

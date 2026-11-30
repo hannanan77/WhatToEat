@@ -108,6 +108,38 @@ class RecipesPanelTest {
     }
 
     @Test
+    void trashIconDeletesASavedRecipeWithoutSelectingIt() {
+        onEdt(() -> {
+            int previous = RecipeCard.dismissDurationMillis;
+            RecipeCard.dismissDurationMillis = 0;
+            try {
+                RecipesPanel panel = layout(new RecipesPanel());
+                java.util.concurrent.atomic.AtomicReference<String> deleted =
+                        new java.util.concurrent.atomic.AtomicReference<>();
+                panel.setDeleteAction(deleted::set);
+                panel.setRecipes(List.of(
+                        recipe("oats", "Morning oats", "Breakfast", 1, null,
+                                List.of("Oats"), List.of("Cook")),
+                        recipe("salad", "Herb salad", "Lunch", 2, null,
+                                List.of("Herbs"), List.of("Toss"))
+                ));
+
+                assertNotNull(find(panel, "recipe-card-delete-oats"));
+                ((TrashIconButton) find(panel, "recipe-card-delete-oats")).click();
+
+                assertEquals("oats", deleted.get());
+                assertNull(find(panel, "recipe-card-oats"));
+                assertNotNull(find(panel, "recipe-card-salad"));
+                assertEquals("Select a recipe to explore.",
+                        label(panel, "recipes-detail-message").getText());
+            }
+            finally {
+                RecipeCard.dismissDurationMillis = previous;
+            }
+        });
+    }
+
+    @Test
     void hoverChangesTheCardColor() {
         onEdt(() -> {
             RecipesPanel panel = layout(new RecipesPanel());
