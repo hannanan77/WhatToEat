@@ -1,45 +1,50 @@
 package view.recipe_library;
 
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.AffineTransform;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 
 import interface_adapter.recipe_library.RecipeDisplayData;
 import view.UiTheme;
-import view.components.ThemeButton;
 
 /**
  * One recipe summary in the browsing list.
  */
 final class RecipeCard extends JPanel {
 
+    static int dismissDurationMillis = 280;
+
     private final String recipeId;
     private final boolean frame;
     private boolean selected;
     private boolean hovered;
+    private boolean dismissing;
+    private float toss;
+    private Timer dismissTimer;
 
     RecipeCard(RecipeDisplayData recipe, Runnable onSelect) {
-        this(recipe, onSelect, null, null, null);
+        this(recipe, onSelect, null);
     }
 
-    RecipeCard(RecipeDisplayData recipe, Runnable onSelect, String actionLabel,
-               Runnable onAction, Runnable onDelete) {
+    RecipeCard(RecipeDisplayData recipe, Runnable onSelect, Runnable onDelete) {
         this(recipe.getId(), false);
         JPanel text = new JPanel();
         text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
@@ -55,27 +60,10 @@ final class RecipeCard extends JPanel {
                 UiTheme.LABEL_FONT, UiTheme.SECONDARY,
                 "recipe-card-servings-" + recipeId));
         add(text, BorderLayout.CENTER);
-        JPanel actions = actionLabel == null ? null
-                : new JPanel(new FlowLayout(FlowLayout.RIGHT, UiTheme.SPACE_XS, 0));
-        installPointer(this, pointer(onSelect, actions));
-        if (actions != null) {
-            setToolTipText("Drag left or right-click for recipe options");
-            actions.setOpaque(false);
-            actions.setVisible(false);
-            JButton visibility = new ThemeButton(actionLabel, false);
-            visibility.addActionListener(event -> onAction.run());
-            actions.add(visibility);
-            if (onDelete != null) {
-                JButton delete = new ThemeButton("Delete", false);
-                delete.setForeground(UiTheme.ERROR);
-                delete.addActionListener(event -> onDelete.run());
-                actions.add(delete);
-            }
-            JPanel actionArea = new JPanel(new java.awt.GridBagLayout());
-            actionArea.setOpaque(false);
-            actionArea.add(actions);
-            add(actionArea, BorderLayout.EAST);
+        if (onDelete != null) {
+            add(deleteControl(onDelete), BorderLayout.EAST);
         }
+        installPointer(this, pointer(onSelect));
     }
 
     /** A card outline with empty bars and no recipe content. */
@@ -90,7 +78,7 @@ final class RecipeCard extends JPanel {
         text.add(Box.createVerticalStrut(UiTheme.SPACE_SM));
         text.add(bar(72, 10, UiTheme.SECONDARY));
         card.add(text, BorderLayout.CENTER);
-        card.installPointer(card, card.pointer(onSelect, null));
+        card.installPointer(card, card.pointer(onSelect));
         return card;
     }
 
@@ -108,31 +96,8 @@ final class RecipeCard extends JPanel {
         refreshColors();
     }
 
-    private MouseAdapter pointer(Runnable onSelect, JPanel action) {
+    private MouseAdapter pointer(Runnable onSelect) {
         return new MouseAdapter() {
-            private int pressX;
-            private int pressY;
-
-            @Override
-            public void mousePressed(MouseEvent event) {
-                pressX = event.getXOnScreen();
-                pressY = event.getYOnScreen();
-            }
-
-            @Override
-            public void mouseReleased(MouseEvent event) {
-                if (action == null || event.getButton() != MouseEvent.BUTTON1) {
-                    return;
-                }
-                int dx = event.getXOnScreen() - pressX;
-                int dy = event.getYOnScreen() - pressY;
-                if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy)) {
-                    action.setVisible(dx < 0);
-                    revalidate();
-                    repaint();
-                }
-            }
-
             @Override
             public void mouseEntered(MouseEvent event) {
                 hovered = true;
@@ -152,15 +117,43 @@ final class RecipeCard extends JPanel {
 
             @Override
             public void mouseClicked(MouseEvent event) {
-                if (action != null && event.getButton() == MouseEvent.BUTTON3) {
-                    action.setVisible(!action.isVisible());
-                    revalidate();
-                    repaint();
-                } else if (event.getButton() != MouseEvent.BUTTON3) {
+                if (!dismissing) {
                     onSelect.run();
                 }
             }
         };
+    }
+
+    private JPanel deleteControl(Runnable onDelete) {
+        TrashIconButton button = new TrashIconButton("recipe-card-delete-" + recipeId);
+        button.setAction(event -> dismiss(onDelete));
+        JPanel holder = new JPanel(new GridBagLayout());
+        holder.setOpaque(false);
+        holder.setName("recipe-card-delete-holder-" + recipeId);
+        holder.add(button);
+        return holder;
+    }
+
+    private void dismiss(Runnable onDelete) {
+        if (dismissing) {
+            return;
+        }
+        dismissing = true;
+        if (dismissDurationMillis <= 0) {
+            onDelete.run();
+            return;
+        }
+        long started = System.currentTimeMillis();
+        dismissTimer = new Timer(16, event -> {
+            float elapsed = (System.currentTimeMillis() - started) / (float) dismissDurationMillis;
+            toss = Math.min(1f, elapsed);
+            repaint();
+            if (toss >= 1f) {
+                dismissTimer.stop();
+                onDelete.run();
+            }
+        });
+        dismissTimer.start();
     }
 
     String getRecipeId() {
@@ -183,10 +176,19 @@ final class RecipeCard extends JPanel {
     }
 
     @Override
+    protected void paintChildren(Graphics graphics) {
+        Graphics2D graphics2D = (Graphics2D) graphics.create();
+        applyToss(graphics2D);
+        super.paintChildren(graphics2D);
+        graphics2D.dispose();
+    }
+
+    @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D graphics2D = (Graphics2D) graphics.create();
         graphics2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
+        applyToss(graphics2D);
         graphics2D.setColor(getBackground());
         graphics2D.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1,
                 EditorialTheme.CORNER_ARC, EditorialTheme.CORNER_ARC);
@@ -216,13 +218,31 @@ final class RecipeCard extends JPanel {
         repaint();
     }
 
+    private void applyToss(Graphics2D graphics2D) {
+        if (toss <= 0f) {
+            return;
+        }
+        float eased = 1f - (1f - toss) * (1f - toss);
+        graphics2D.setComposite(AlphaComposite.SrcOver.derive(Math.max(0f, 1f - eased)));
+        graphics2D.transform(AffineTransform.getTranslateInstance(36 * eased, -8 * eased));
+        graphics2D.rotate(0.10 * eased, getWidth() / 2.0, getHeight() / 2.0);
+    }
+
     private void installPointer(Component component, MouseAdapter pointer) {
+        if (isDeleteControl(component)) {
+            return;
+        }
         component.addMouseListener(pointer);
         if (component instanceof Container) {
             for (Component child : ((Container) component).getComponents()) {
                 installPointer(child, pointer);
             }
         }
+    }
+
+    private static boolean isDeleteControl(Component component) {
+        String name = component.getName();
+        return name != null && name.startsWith("recipe-card-delete");
     }
 
     private static JPanel bar(int width, int height, java.awt.Color color) {

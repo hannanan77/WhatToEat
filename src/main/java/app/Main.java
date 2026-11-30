@@ -1,7 +1,6 @@
 package app;
 
 import java.util.concurrent.ExecutionException;
-import java.util.prefs.Preferences;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
@@ -71,8 +70,7 @@ public class Main {
                 new ResolveSelectedRecipeController(
                         new ResolveSelectedRecipeInteractor(library, gateway));
 
-        final RecipesPanel recipesPanel = new RecipesPanel(
-                Preferences.userNodeForPackage(Main.class).node("hidden-recipes"));
+        final RecipesPanel recipesPanel = new RecipesPanel();
         recipesPanel.bind(viewModel);
         recipesPanel.setOnlineSearchAction(
                 () -> searchController.execute(recipesPanel.getSearchText()));
@@ -88,7 +86,6 @@ public class Main {
             protected void done() {
                 try {
                     get();
-                    recipesPanel.forgetHiddenRecipe(recipeId);
                     browseController.execute();
                 }
                 catch (InterruptedException exception) {
