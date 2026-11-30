@@ -18,6 +18,8 @@ public class ViewNutritionController {
     private final ViewNutritionViewModel viewModel;
     private long requestSequence;
     private SwingWorker<Void, Void> currentWorker;
+    private Recipe prefetchedRecipe;
+    private boolean dialogRequestActive;
 
     public ViewNutritionController(ViewNutritionInputBoundary viewNutritionInteractor,
                                    ViewNutritionViewModel viewModel) {
@@ -25,7 +27,34 @@ public class ViewNutritionController {
         this.viewModel = Objects.requireNonNull(viewModel);
     }
 
+    /** Starts the lookup for the resolved recipe while its details are open. */
+    public synchronized void prefetch(Recipe selectedRecipe) {
+        if (dialogRequestActive || selectedRecipe == prefetchedRecipe) {
+            return;
+        }
+        if (selectedRecipe == null) {
+            cancelCurrentRequest();
+        }
+        else {
+            prefetchedRecipe = selectedRecipe;
+            startRequest(selectedRecipe);
+        }
+    }
+
     public synchronized void execute(Recipe selectedRecipe) {
+        dialogRequestActive = true;
+        final boolean reusePrefetch = selectedRecipe != null
+                && selectedRecipe == prefetchedRecipe && !viewModel.isError();
+        prefetchedRecipe = null;
+        if (reusePrefetch) {
+            viewModel.notifyStateChanged();
+        }
+        else {
+            startRequest(selectedRecipe);
+        }
+    }
+
+    private void startRequest(Recipe selectedRecipe) {
         final long requestId = ++requestSequence;
         final ViewNutritionInputData inputData =
                 new ViewNutritionInputData(requestId, selectedRecipe);
@@ -65,6 +94,8 @@ public class ViewNutritionController {
 
     /** Stops waiting and invalidates results for the closed dialog. */
     public synchronized void cancelCurrentRequest() {
+        prefetchedRecipe = null;
+        dialogRequestActive = false;
         viewModel.invalidateRequest(++requestSequence);
         cancelWorker();
     }

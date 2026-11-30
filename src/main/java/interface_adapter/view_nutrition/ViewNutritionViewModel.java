@@ -151,7 +151,7 @@ public class ViewNutritionViewModel {
         return copy;
     }
 
-    private void notifyStateChanged() {
+    synchronized void notifyStateChanged() {
         propertyChangeSupport.firePropertyChange("state", null, this);
     }
 

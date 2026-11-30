@@ -42,6 +42,9 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
     static final String FOOD_DETAILS_URL =
             "https://api.nal.usda.gov/fdc/v1/food/";
 
+    private static final String DEFAULT_PROXY_URL =
+            "https://whattoeat-usda.1467629578.workers.dev";
+
     private static final int ENERGY = 1008;
     private static final int ENERGY_ATWATER_GENERAL = 2047;
     private static final int ENERGY_ATWATER_SPECIFIC = 2048;
@@ -70,6 +73,7 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
                     + "|(\\d+(?:\\.\\d+)?))(?:\\s+(.*)|$)");
     private static final Map<String, Map<String, Double>> REFERENCES = loadReferences();
     private final String apiKey;
+    private final String proxyUrl;
     private final SearchGateway httpGateway;
     private final DetailGateway detailGateway;
     private final UsdaFoodMatcher foodMatcher = new UsdaFoodMatcher();
@@ -81,10 +85,15 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
     private final Map<String, Long> equivalentPortionFoodIds = new ConcurrentHashMap<>();
     private final Map<Long, Map<String, Double>> detailPortionCache = new ConcurrentHashMap<>();
 
-    /** Creates a USDA data access object configured by the USDA_API_KEY variable. */
+    /** Uses the shared USDA proxy, with an optional URL override for development. */
     public UsdaNutritionDataAccess() {
-        this(System.getenv("USDA_API_KEY"), UsdaNutritionDataAccess::post,
+        this(null, configuredProxyUrl(), UsdaNutritionDataAccess::post,
                 UsdaNutritionDataAccess::get);
+    }
+
+    private static String configuredProxyUrl() {
+        final String override = System.getenv("USDA_PROXY_URL");
+        return override == null || override.isBlank() ? DEFAULT_PROXY_URL : override;
     }
 
     /** Constructor used by tests to supply deterministic API responses. */
@@ -102,7 +111,14 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
     /** Constructor used by portion tests to supply both API responses. */
     UsdaNutritionDataAccess(String apiKey, SearchGateway httpGateway,
                             DetailGateway detailGateway) {
+        this(apiKey, null, httpGateway, detailGateway);
+    }
+
+    private UsdaNutritionDataAccess(String apiKey, String proxyUrl,
+                                    SearchGateway httpGateway, DetailGateway detailGateway) {
         this.apiKey = apiKey == null || apiKey.isBlank() ? null : apiKey.trim();
+        this.proxyUrl = proxyUrl == null || proxyUrl.isBlank()
+                ? null : proxyUrl.trim().replaceFirst("/+$", "");
         this.httpGateway = httpGateway;
         this.detailGateway = detailGateway;
     }
@@ -117,9 +133,9 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
         if (ingredientName == null || ingredientName.isBlank()) {
             return Optional.empty();
         }
-        if (apiKey == null) {
+        if (apiKey == null && proxyUrl == null) {
             throw new IllegalStateException(
-                    "USDA_API_KEY is not set. Configure it before requesting nutrition data.");
+                    "Set USDA_API_KEY or USDA_PROXY_URL before requesting nutrition data.");
         }
 
         final String normalizedName = Ingredient.foodNameKey(ingredientName);
@@ -157,7 +173,7 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
         }
         if (requestedUnits != null && !requestedUnits.isEmpty()
                 && requestedUnits.stream().allMatch(unit -> nutrition.get()
-                        .getPortionWeightG(unit).isPresent())) {
+                .getPortionWeightG(unit).isPresent())) {
             return nutrition;
         }
         final String key = lookupKey(Ingredient.foodNameKey(ingredientName), seasoningOnly);
@@ -240,7 +256,7 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
     }
 
     private IngredientNutritionData addPortionWeights(IngredientNutritionData nutrition,
-                                                        Long fdcId, Set<String> missingUnits) {
+                                                      Long fdcId, Set<String> missingUnits) {
         if (fdcId == null) {
             return nutrition;
         }
@@ -283,7 +299,7 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
 
     @Override
     public Optional<Ingredient> findRecipePortion(String recipeId, Ingredient ingredient,
-                                                   Integer knownServings) {
+                                                  Integer knownServings) {
         final String unit = normalizeMeasure(ingredient.getNormalizedUnit());
         final boolean perServing = "to serve".equals(unit);
         final Number portions = perServing ? (Number) knownServings : ingredient.getQuantity();
@@ -374,7 +390,7 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
                     throw new IOException("Invalid ingredient weight reference value.");
                 }
                 references.computeIfAbsent(normalizeMeasure(fields[0]),
-                        ignored -> new LinkedHashMap<>())
+                                ignored -> new LinkedHashMap<>())
                         .put(fields[1], value);
             }
         }
@@ -393,11 +409,13 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
     }
 
     private String createSearchUrl() {
-        return SEARCH_URL + "?api_key=" + encode(apiKey);
+        return proxyUrl == null ? SEARCH_URL + "?api_key=" + encode(apiKey)
+                : proxyUrl + "/fdc/v1/foods/search";
     }
 
     private String createFoodDetailsUrl(long fdcId) {
-        return FOOD_DETAILS_URL + fdcId + "?api_key=" + encode(apiKey);
+        return proxyUrl == null ? FOOD_DETAILS_URL + fdcId + "?api_key=" + encode(apiKey)
+                : proxyUrl + "/fdc/v1/food/" + fdcId;
     }
 
     private String createSearchRequestBody(String ingredientName) {
@@ -417,7 +435,7 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
     }
 
     private Optional<IngredientNutritionData> selectNutrition(JSONArray foods, String key,
-            String matchName, boolean broaderEquivalent, boolean seasoningOnly, boolean completeOnly) {
+                                                              String matchName, boolean broaderEquivalent, boolean seasoningOnly, boolean completeOnly) {
         final List<UsdaFoodMatcher.Candidate> candidates = new ArrayList<>();
         final List<IngredientNutritionData> nutritionValues = new ArrayList<>();
         final List<Long> foodIds = new ArrayList<>();
@@ -676,9 +694,9 @@ public class UsdaNutritionDataAccess implements NutritionDataAccessInterface {
                 "^(regular|standard|whole|small|medium|large) ", "");
         if (WHOLE_PORTION_LABELS.contains(UsdaFoodMatcher.identityKey(portionFood))
                 || (!foodName.isEmpty() && UsdaFoodMatcher.identityKey(foodName)
-                        .equals(UsdaFoodMatcher.identityKey(portionFood.replaceFirst(" unpeeled$", ""))))
+                .equals(UsdaFoodMatcher.identityKey(portionFood.replaceFirst(" unpeeled$", ""))))
                 || (portionLabel.isEmpty()
-                        && WHOLE_PORTION_LABELS.contains(UsdaFoodMatcher.identityKey(structuredUnit)))) {
+                && WHOLE_PORTION_LABELS.contains(UsdaFoodMatcher.identityKey(structuredUnit)))) {
             final int priority = portionLabel.matches("^(regular|standard|medium)( |$).*") ? 0
                     : portionLabel.matches("^(small|large)( |$).*") ? 2 : 1;
             return new PortionUnit("pc", priority);
