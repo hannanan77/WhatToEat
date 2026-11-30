@@ -140,6 +140,37 @@ class RecipesPanelTest {
     }
 
     @Test
+    void ingredientRowsKeepASharedAmountColumnAndInstructionsDropStepHeadings() {
+        onEdt(() -> {
+            RecipesPanel panel = layout(new RecipesPanel());
+            panel.setRecipes(List.of(recipe("dip", "Avocado dip", "Starter", 2, null,
+                    List.of("2 pc Avocado", "Lime (zest and juice of 1)", "200 g Natural Yoghurt"),
+                    List.of("STEP 1", "Mash the avocado.", "Step 2", "Fold in the yoghurt."))));
+            click(find(panel, "recipe-card-dip"));
+
+            Component ingredients = find(panel, "recipe-detail-ingredients");
+            int amountWidth = -1;
+            for (Component child : ((Container) ingredients).getComponents()) {
+                if (child instanceof IngredientRow) {
+                    Component amount = ((Container) child).getComponent(0);
+                    int width = amount.getPreferredSize().width;
+                    if (amountWidth < 0) {
+                        amountWidth = width;
+                    }
+                    else {
+                        assertEquals(amountWidth, width);
+                    }
+                }
+            }
+            assertTrue(text(panel, "recipe-detail-ingredients").contains("Avocado"));
+            assertTrue(text(panel, "recipe-detail-ingredients").contains("zest and juice of 1"));
+            assertTrue(text(panel, "recipe-detail-instructions").contains("Mash the avocado."));
+            assertTrue(text(panel, "recipe-detail-instructions").contains("Fold in the yoghurt."));
+            assertFalse(text(panel, "recipe-detail-instructions").contains("STEP 1"));
+        });
+    }
+
+    @Test
     void hoverChangesTheCardColor() {
         onEdt(() -> {
             RecipesPanel panel = layout(new RecipesPanel());

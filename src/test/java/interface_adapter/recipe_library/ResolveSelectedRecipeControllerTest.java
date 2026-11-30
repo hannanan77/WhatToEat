@@ -77,6 +77,48 @@ class ResolveSelectedRecipeControllerTest {
         assertTrue(onEdt.get());
     }
 
+    @Test
+    void aBackgroundFailureIsReportedOnTheEventDispatchThread() throws Exception {
+        RecipeLibraryDataAccessInterface exploding = new RecipeLibraryDataAccessInterface() {
+            @Override
+            public List<RecipeLibraryRecord> findAll() {
+                return List.of();
+            }
+
+            @Override
+            public Optional<RecipeLibraryRecord> findById(String id) {
+                throw new IllegalStateException("broken library");
+            }
+
+            @Override
+            public boolean existsBySourceId(String sourceId) {
+                return false;
+            }
+
+            @Override
+            public void saveImported(Recipe imported, String sourceId, String category,
+                                     String attribution)
+                    throws IOException, DuplicateRecipeException {
+            }
+        };
+        ResolveSelectedRecipeController controller = new ResolveSelectedRecipeController(
+                new ResolveSelectedRecipeInteractor(exploding, unusedGateway()));
+        AtomicReference<String> failure = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+
+        SwingUtilities.invokeLater(() -> controller.resolve(
+                "local-1",
+                null,
+                recipe -> latch.countDown(),
+                message -> {
+                    failure.set(message);
+                    latch.countDown();
+                }));
+
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        assertEquals("The recipe could not be loaded.", failure.get());
+    }
+
     private static RecipeLibraryDataAccessInterface libraryWith(Recipe recipe) {
         return new RecipeLibraryDataAccessInterface() {
             @Override

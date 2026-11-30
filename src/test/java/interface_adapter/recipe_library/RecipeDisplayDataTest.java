@@ -41,4 +41,31 @@ class RecipeDisplayDataTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new RecipeDisplayData("soup", " ", null, null, null, null, null));
     }
+
+    @Test
+    void importableRequiresAnExternalMealId() {
+        RecipeDisplayData missingId = new RecipeDisplayData(
+                "penne", "Penne", "Vegetarian", null, "https://example.com/penne.jpg",
+                List.of("1 pound penne"), List.of("Boil the pasta."),
+                "TheMealDB", "  ", true);
+        assertNull(missingId.getExternalId());
+        assertEquals(false, missingId.isImportable());
+
+        RecipeDisplayData importable = new RecipeDisplayData(
+                "penne", "Penne", "Vegetarian", 2, "https://example.com/penne.jpg",
+                List.of("1 pound penne"), List.of("Boil the pasta."),
+                "TheMealDB", "52771", true);
+        assertEquals("TheMealDB", importable.getAttribution());
+        assertEquals("52771", importable.getExternalId());
+        assertEquals(true, importable.isImportable());
+
+        RecipeDisplayData saved = new RecipeDisplayData(
+                "penne", "Penne", "Vegetarian", 2, "https://example.com/penne.jpg",
+                List.of("1 pound penne"), List.of("Boil the pasta."),
+                "TheMealDB", "52771", false);
+        assertEquals(false, saved.isImportable());
+        assertEquals(2, importable.getServings());
+        assertEquals("https://example.com/penne.jpg", importable.getImageUrl());
+        assertEquals(List.of("Boil the pasta."), importable.getInstructions());
+    }
 }

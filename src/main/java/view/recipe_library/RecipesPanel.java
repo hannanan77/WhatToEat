@@ -23,7 +23,6 @@ import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -34,7 +33,6 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.border.LineBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
@@ -585,8 +583,6 @@ public class RecipesPanel extends JPanel {
             detailContent.add(Box.createVerticalGlue());
         }
         else {
-            detailContent.add(imageArea(selected.getImageUrl()));
-            detailContent.add(Box.createVerticalStrut(22));
             detailContent.add(detailName(selected.getName()));
             detailContent.add(Box.createVerticalStrut(8));
             detailContent.add(detailServings(selected.getServings()));
@@ -600,16 +596,11 @@ public class RecipesPanel extends JPanel {
             }
             detailContent.add(Box.createVerticalStrut(14));
             addViewNutritionButton(LEFT_ALIGNMENT);
-            detailContent.add(Box.createVerticalStrut(18));
-            detailContent.add(horizontalRule());
-            detailContent.add(Box.createVerticalStrut(18));
-            detailContent.add(sectionTitle("Ingredients"));
-            detailContent.add(Box.createVerticalStrut(10));
-            detailContent.add(linesPanel(selected.getIngredients(),
-                    "recipe-detail-ingredients", "No ingredients provided."));
-            detailContent.add(Box.createVerticalStrut(22));
+            detailContent.add(Box.createVerticalStrut(UiTheme.SPACE_LG));
+            detailContent.add(ingredientsBesidePhoto(selected));
+            detailContent.add(Box.createVerticalStrut(UiTheme.SPACE_XL));
             detailContent.add(sectionTitle("Instructions"));
-            detailContent.add(Box.createVerticalStrut(10));
+            detailContent.add(Box.createVerticalStrut(UiTheme.SPACE_SM));
             detailContent.add(instructionPanel(selected.getInstructions()));
         }
 
@@ -658,30 +649,34 @@ public class RecipesPanel extends JPanel {
         return bar;
     }
 
-    private JPanel imageArea(String imageUrl) {
-        JPanel area = new JPanel(new BorderLayout());
-        area.setName("recipe-detail-image");
-        area.setBackground(EditorialTheme.IMAGE_WELL);
-        area.setOpaque(true);
-        area.setPreferredSize(new Dimension(120, 260));
-        area.setMinimumSize(new Dimension(120, 260));
-        area.setMaximumSize(new Dimension(Integer.MAX_VALUE, 260));
-        area.setAlignmentX(LEFT_ALIGNMENT);
-        area.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(UiTheme.BORDER, 1, true),
-                BorderFactory.createEmptyBorder(
-                        UiTheme.SPACE_MD, UiTheme.SPACE_MD, UiTheme.SPACE_MD, UiTheme.SPACE_MD)));
+    private JPanel ingredientsBesidePhoto(RecipeDisplayData selected) {
+        JPanel left = new JPanel();
+        left.setOpaque(false);
+        left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
+        left.add(sectionTitle("Ingredients"));
+        left.add(Box.createVerticalStrut(UiTheme.SPACE_SM));
+        left.add(ingredientPanel(selected.getIngredients()));
 
-        JLabel imageLabel = new JLabel("No image available", SwingConstants.CENTER);
-        imageLabel.setName("recipe-detail-image-message");
-        imageLabel.setForeground(UiTheme.TEXT_SECONDARY);
-        imageLabel.setFont(UiTheme.BODY_FONT);
-        area.add(imageLabel, BorderLayout.CENTER);
-        showImage(imageUrl, imageLabel, imageRequest);
-        return area;
+        JPanel row = new JPanel(new BorderLayout(UiTheme.SPACE_XL, 0)) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        row.setOpaque(false);
+        row.setAlignmentX(LEFT_ALIGNMENT);
+        row.add(left, BorderLayout.CENTER);
+        row.add(imageArea(selected.getImageUrl()), BorderLayout.EAST);
+        return row;
     }
 
-    private void showImage(String imageUrl, JLabel imageLabel, int request) {
+    private JPanel imageArea(String imageUrl) {
+        RecipeHero hero = new RecipeHero();
+        showImage(imageUrl, hero, imageRequest);
+        return hero;
+    }
+
+    private void showImage(String imageUrl, RecipeHero hero, int request) {
         if (imageUrl == null) {
             return;
         }
@@ -697,12 +692,12 @@ public class RecipesPanel extends JPanel {
                     if (request != imageRequest) {
                         return;
                     }
-                    applyImage(imageLabel, readWorkerImage(this));
+                    applyImage(hero, readWorkerImage(this));
                 }
             }.execute();
             return;
         }
-        applyImage(imageLabel, readImage(imageUrl));
+        applyImage(hero, readImage(imageUrl));
     }
 
     private static Image readWorkerImage(SwingWorker<Image, Void> worker) {
@@ -714,14 +709,8 @@ public class RecipesPanel extends JPanel {
         }
     }
 
-    private void applyImage(JLabel imageLabel, Image image) {
-        if (image == null) {
-            imageLabel.setIcon(null);
-            imageLabel.setText("No image available");
-            return;
-        }
-        imageLabel.setText(null);
-        imageLabel.setIcon(new ImageIcon(scale(image, 720, 236)));
+    private void applyImage(RecipeHero hero, Image image) {
+        hero.show(image);
     }
 
     private static boolean isRemote(String imageUrl) {
@@ -852,19 +841,21 @@ public class RecipesPanel extends JPanel {
         return rule;
     }
 
-    private JPanel linesPanel(List<String> lines, String name, String emptyText) {
+    private JPanel ingredientPanel(List<String> lines) {
         JPanel panel = new JPanel();
-        panel.setName(name);
+        panel.setName("recipe-detail-ingredients");
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setOpaque(false);
         panel.setAlignmentX(LEFT_ALIGNMENT);
         if (lines.isEmpty()) {
-            panel.add(bodyLabel(emptyText, UiTheme.TEXT_SECONDARY));
+            panel.add(bodyLabel("No ingredients provided.", UiTheme.TEXT_SECONDARY));
             return panel;
         }
         for (String line : lines) {
-            panel.add(bodyLabel(line, UiTheme.TEXT_PRIMARY));
-            panel.add(Box.createVerticalStrut(6));
+            IngredientLine parsed = IngredientLine.parse(line);
+            if (!parsed.blank()) {
+                panel.add(new IngredientRow(parsed));
+            }
         }
         return panel;
     }
@@ -875,32 +866,18 @@ public class RecipesPanel extends JPanel {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setOpaque(false);
         panel.setAlignmentX(LEFT_ALIGNMENT);
-        if (instructions.isEmpty()) {
+        List<String> steps = InstructionSteps.merge(instructions);
+        if (steps.isEmpty()) {
             panel.add(bodyLabel("No instructions provided.", UiTheme.TEXT_SECONDARY));
             return panel;
         }
         int number = 1;
-        for (String instruction : instructions) {
-            panel.add(instructionRow(number, instruction));
-            panel.add(Box.createVerticalStrut(12));
+        for (String instruction : steps) {
+            panel.add(new InstructionCard(number, instruction));
+            panel.add(Box.createVerticalStrut(UiTheme.SPACE_SM));
             number++;
         }
         return panel;
-    }
-
-    private JPanel instructionRow(int number, String instruction) {
-        JPanel row = new JPanel(new BorderLayout(14, 0));
-        row.setOpaque(false);
-        row.setAlignmentX(LEFT_ALIGNMENT);
-        JLabel index = new JLabel(String.format("%02d", number));
-        index.setFont(UiTheme.SECTION_HEADING_FONT);
-        index.setForeground(UiTheme.SECONDARY);
-        index.setVerticalAlignment(SwingConstants.TOP);
-        row.add(index, BorderLayout.WEST);
-        row.add(bodyLabel(instruction, UiTheme.TEXT_PRIMARY), BorderLayout.CENTER);
-        Dimension preferred = row.getPreferredSize();
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, preferred.height));
-        return row;
     }
 
     private JTextArea bodyLabel(String text, java.awt.Color color) {
