@@ -722,7 +722,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
     }
 
     private static String servingText(int servings) {
-        return servings + (servings == 1 ? " serving" : " servings");
+        return "Servings: " + servings;
     }
 
     private enum BannerType {

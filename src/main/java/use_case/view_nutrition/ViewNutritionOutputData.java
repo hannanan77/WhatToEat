@@ -16,6 +16,18 @@ public class ViewNutritionOutputData {
         NOT_AVAILABLE
     }
 
+    /** Identifies where the serving count came from. */
+    public enum ServingProvenance {
+        GIVEN,
+        ESTIMATED,
+        DEFAULTED,
+        UNKNOWN;
+
+        public boolean isEstimated() {
+            return this == ESTIMATED || this == DEFAULTED;
+        }
+    }
+
     /** Four nutrition values. Null fields remain explicitly unavailable. */
     public static class NutritionValues {
         private final Double caloriesKcal;
@@ -115,6 +127,7 @@ public class ViewNutritionOutputData {
     private final String recipeId;
     private final String recipeName;
     private final Integer servings;
+    private final ServingProvenance servingProvenance;
     private final NutritionValues totalNutrition;
     private final NutritionValues perServingNutrition;
     private final List<IngredientBreakdown> ingredientBreakdown;
@@ -141,10 +154,25 @@ public class ViewNutritionOutputData {
                                    List<IngredientBreakdown> ingredientBreakdown,
                                    List<String> notes, boolean totalComplete,
                                    boolean perServingAvailable, boolean containsEstimates) {
+        this(requestId, recipeId, recipeName, servings,
+                servings == null ? ServingProvenance.UNKNOWN : ServingProvenance.GIVEN,
+                totalNutrition, perServingNutrition, ingredientBreakdown, notes,
+                totalComplete, perServingAvailable, containsEstimates);
+    }
+
+    public ViewNutritionOutputData(long requestId,
+                                   String recipeId, String recipeName, Integer servings,
+                                   ServingProvenance servingProvenance,
+                                   NutritionValues totalNutrition,
+                                   NutritionValues perServingNutrition,
+                                   List<IngredientBreakdown> ingredientBreakdown,
+                                   List<String> notes, boolean totalComplete,
+                                   boolean perServingAvailable, boolean containsEstimates) {
         this.requestId = requestId;
         this.recipeId = recipeId;
         this.recipeName = recipeName;
         this.servings = servings;
+        this.servingProvenance = servingProvenance;
         this.totalNutrition = totalNutrition;
         this.perServingNutrition = perServingNutrition;
         this.ingredientBreakdown = Collections.unmodifiableList(
@@ -169,6 +197,10 @@ public class ViewNutritionOutputData {
 
     public Integer getServings() {
         return servings;
+    }
+
+    public ServingProvenance getServingProvenance() {
+        return servingProvenance;
     }
 
     public NutritionValues getTotalNutrition() {

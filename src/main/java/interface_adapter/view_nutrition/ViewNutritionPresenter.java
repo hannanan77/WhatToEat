@@ -3,11 +3,13 @@ package interface_adapter.view_nutrition;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
 import use_case.view_nutrition.ViewNutritionOutputData;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
+import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
 
 /**
  * Formats nutrition results for the View Nutrition Swing panel.
@@ -30,7 +32,9 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
                 markIncomplete);
         final String[] perServingValues = outputData.isPerServingAvailable()
                 ? formatNutrition(outputData.getPerServingNutrition(),
-                        outputData.containsEstimates(), markIncomplete)
+                        outputData.containsEstimates()
+                                || outputData.getServingProvenance().isEstimated(),
+                        markIncomplete)
                 : unavailableValues();
 
         final List<String[]> rows = new ArrayList<>();
@@ -38,16 +42,26 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
             rows.add(formatIngredientRow(ingredient));
         }
 
-        final String servings = outputData.getServings() == null
-                ? "Servings unavailable"
-                : outputData.getServings()
-                        + (outputData.getServings() == 1 ? " serving" : " servings");
+        final String servings = formatServings(outputData);
         final String statusMessage = createStatusMessage(outputData, dataAvailable);
 
         viewModel.setNutrition(outputData.getRequestId(), outputData.getRecipeName(), servings,
                 totalValues, perServingValues, rows, statusMessage,
                 outputData.isTotalComplete(), dataAvailable,
                 outputData.containsEstimates());
+    }
+
+    private String formatServings(ViewNutritionOutputData outputData) {
+        if (outputData.getServingProvenance() == ServingProvenance.UNKNOWN) {
+            return "Servings unavailable";
+        }
+        if (outputData.getServingProvenance() == ServingProvenance.ESTIMATED) {
+            return "Estimated servings: " + outputData.getServings();
+        }
+        if (outputData.getServingProvenance() == ServingProvenance.DEFAULTED) {
+            return "Assumed servings: " + outputData.getServings();
+        }
+        return "Servings: " + outputData.getServings();
     }
 
     @Override
@@ -61,7 +75,7 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
                 || ingredient.isEstimatedNutritionData();
         return new String[] {
             ingredient.getIngredientName(),
-            formatQuantity(ingredient.getQuantity()),
+            formatQuantity(ingredient.getQuantity(), ingredient.getUnit()),
             formatUnit(ingredient.getUnit()),
             formatTableValue(values.getCaloriesKcal(), " kcal", estimated),
             formatTableValue(values.getProteinG(), " g", estimated),
@@ -81,11 +95,23 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
         };
     }
 
-    private String formatQuantity(Double quantity) {
+    private String formatQuantity(Double quantity, String unit) {
         if (quantity == null) {
+            if (isNonQuantitative(unit)) {
+                return "—";
+            }
             return "Unknown";
         }
         return numberFormat.format(quantity);
+    }
+
+    private boolean isNonQuantitative(String unit) {
+        if (unit == null) {
+            return false;
+        }
+        final String normalizedUnit = unit.trim().toLowerCase(Locale.ROOT);
+        return "to taste".equals(normalizedUnit)
+                || "a pinch".equals(normalizedUnit);
     }
 
     private String formatUnit(String unit) {
@@ -172,8 +198,15 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
         if (!unavailableIngredients.isEmpty()) {
             parts.add("Unavailable: " + String.join(", ", unavailableIngredients) + ".");
         }
-        if (!outputData.isPerServingAvailable()) {
+        if (outputData.getServingProvenance() == ServingProvenance.UNKNOWN) {
             parts.add("Per-serving values require a known serving count.");
+        }
+        else if (outputData.getServingProvenance() == ServingProvenance.DEFAULTED) {
+            parts.add("TheMealDB has no serving count. Per-serving values assume "
+                    + outputData.getServings() + " servings.");
+        }
+        else if (outputData.getServingProvenance() == ServingProvenance.ESTIMATED) {
+            parts.add("The serving count was estimated from recipe instructions.");
         }
         return String.join(" ", parts);
     }

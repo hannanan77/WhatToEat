@@ -40,15 +40,104 @@ class RecipeImportDataTest {
         assertMeasure(1.5, "tbsp", IngredientMeasureParser.parse("1 1/2 tbsp"));
         assertMeasure(200.0, "g", IngredientMeasureParser.parse("200g"));
         assertMeasure(null, "to taste", IngredientMeasureParser.parse("to taste"));
+        assertMeasure(null, "a pinch", IngredientMeasureParser.parse("pinch"));
     }
 
     @Test
     void parsesUnicodeFractionsWithoutAbsorbingTheWholeNumber() {
-        assertMeasure(1.5, "cups", IngredientMeasureParser.parse("1½ cups"));
+        assertMeasure(1.5, "cup", IngredientMeasureParser.parse("1½ cups"));
         assertMeasure(2.25, "tsp", IngredientMeasureParser.parse("2¼ tsp"));
         assertMeasure(0.5, "cup", IngredientMeasureParser.parse("½ cup"));
-        assertMeasure(1.5, "cups", IngredientMeasureParser.parse("1 1/2 cups"));
+        assertMeasure(1.5, "cup", IngredientMeasureParser.parse("1 1/2 cups"));
         assertMeasure(null, "a pinch", IngredientMeasureParser.parse("a pinch"));
+    }
+
+    @Test
+    void normalizesUnitsAndSeparatesPreparationDescriptions() {
+        assertParsed(1.0, "g", null, "1 gram");
+        assertParsed(1.0, "g", null, "1 grams");
+        assertParsed(1.0, "kg", null, "1 kg");
+        assertParsed(1.0, "kg", null, "1 kilogram");
+        assertParsed(1.0, "mg", null, "1 mg");
+        assertParsed(1.0, "mg", null, "1 milligram");
+        assertParsed(1.0, "lb", null, "1 pound");
+        assertParsed(2.0, "oz", null, "2 ounces");
+        assertParsed(250.0, "ml", null, "250 milliliters");
+        assertParsed(1.0, "l", null, "1 liter");
+        assertParsed(450.0, "g", "Boneless skin", "450 grams Boneless skin");
+        assertParsed(2.0, "tbsp", "finely chopped", "2 tablespoons finely chopped");
+        assertParsed(5.0, "tbsp", null, "5 tblsp");
+        assertParsed(2.0, "tbsp", null, "2 tbs");
+        assertParsed(3.0, "clove", "minced", "3 cloves minced");
+        assertParsed(2.0, "pc", "diced", "2 pieces diced");
+        assertParsed(1.0, "cup", "diced", "1 cup diced");
+        assertParsed(0.5, "tsp", "salt", "1/2 teaspoon salt");
+        assertParsed(0.5, "kg", null, "0.5 kilograms");
+        assertParsed(500.0, "mg", null, "500 milligrams");
+        assertParsed(175.0, "g", null, "175g/6oz");
+        assertParsed(50.0, "g", null, "50g/1¾oz");
+        assertParsed(2.0, "scoop", "heaped", "2 scoops heaped");
+    }
+
+    @Test
+    void treatsPreparationTextWithoutAUnitAsDescription() {
+        assertParsed(3.0, "pc", "finely chopped",
+                "3 finely chopped");
+        assertParsed(4.0, "pc", "sliced", "4 sliced");
+        assertParsed(2.0, "pc", "diced", "2 diced");
+        assertParsed(1.0, "pc", "large", "1 large");
+        assertParsed(3.0, "pc", "finely sliced", "3 finely sliced");
+        assertParsed(4.0, "pc", null, "4");
+
+        assertParsed(450.0, "g", null, "450 grams");
+        assertParsed(2.0, "tbsp", null, "2 tbsp");
+        assertParsed(0.5, "cup", null, "1/2 cup");
+        assertParsed(null, "to taste", null, "to taste");
+    }
+
+    @Test
+    void mappingUsesPieceWhenPreparationHasNoUnit() throws IOException {
+        String json = "{\"meals\":[{"
+                + "\"idMeal\":\"2\",\"strMeal\":\"Prepared Garlic\","
+                + "\"strInstructions\":\"Cook.\","
+                + "\"strIngredient1\":\"Garlic Clove\","
+                + "\"strMeasure1\":\"3 finely chopped\"}]}";
+
+        Ingredient ingredient = TheMealDbRecipeMapper.mapSearchResponse(json)
+                .get(0).getIngredients().get(0);
+
+        assertEquals(3.0, ingredient.getQuantity());
+        assertEquals("pc", ingredient.getUnit());
+        assertEquals("Garlic Clove", ingredient.getName());
+    }
+
+    @Test
+    void legacyUnitsNormalizeWithoutChangingStoredIngredientData() {
+        Ingredient legacyMass = new Ingredient("Butter", 75.0, "g/3oz");
+        Ingredient legacyTablespoon = new Ingredient("Olive Oil", 5.0, "tblsp");
+
+        assertEquals("g", legacyMass.getNormalizedUnit());
+        assertEquals(75.0, legacyMass.getWeightInGrams());
+        assertEquals("g/3oz", legacyMass.getUnit());
+        assertEquals("tbsp", legacyTablespoon.getNormalizedUnit());
+        assertEquals("tblsp", legacyTablespoon.getUnit());
+    }
+
+    @Test
+    void mappingKeepsIngredientIdentityAndUsesTheCleanUnit() throws IOException {
+        String json = "{\"meals\":[{"
+                + "\"idMeal\":\"1\",\"strMeal\":\"Chicken\","
+                + "\"strInstructions\":\"Cook.\","
+                + "\"strIngredient1\":\"Boneless skin Chicken\","
+                + "\"strMeasure1\":\"450 grams Boneless skin\"}]}";
+
+        Ingredient ingredient = TheMealDbRecipeMapper.mapSearchResponse(json)
+                .get(0).getIngredients().get(0);
+
+        assertEquals("Boneless skin Chicken", ingredient.getName());
+        assertEquals(450.0, ingredient.getQuantity());
+        assertEquals("g", ingredient.getUnit());
+        assertEquals(450.0, ingredient.getWeightInGrams());
     }
 
     @Test
@@ -87,12 +176,19 @@ class RecipeImportDataTest {
         assertEquals(List.of("Boil the pasta.", "Toss with sauce."), recipe.getInstructions());
         assertEquals(2, recipe.getIngredients().size());
         assertEquals(1.0, recipe.getIngredients().get(0).getQuantity());
-        assertEquals("pound", recipe.getIngredients().get(0).getUnit());
+        assertEquals("lb", recipe.getIngredients().get(0).getUnit());
         assertNull(recipe.getIngredients().get(1).getQuantity());
         assertEquals("unspecified", recipe.getIngredients().get(1).getUnit());
         assertTrue(TheMealDbRecipeMapper.mapSearchResponse("{\"meals\":null}").isEmpty());
         assertThrows(IOException.class,
                 () -> TheMealDbRecipeMapper.mapSearchResponse("not json"));
+    }
+
+    @Test
+    void packagingMeasurementsAreNotTreatedAsPieces() {
+        assertParsed(1.0, "packet", null, "1 packet");
+        assertParsed(2.0, "can", null, "2 cans");
+        assertParsed(3.0, "bottle", null, "3 bottles");
     }
 
     @Test
@@ -191,5 +287,15 @@ class RecipeImportDataTest {
         assertEquals(quantity, measure.getQuantity());
         assertEquals(unit, measure.getUnit());
         assertFalse(measure.getUnit().isBlank());
+    }
+
+    private static void assertParsed(Double quantity, String unit, String description,
+                                     String originalText) {
+        IngredientMeasureParser.ParsedMeasure measure =
+                IngredientMeasureParser.parse(originalText);
+        assertEquals(quantity, measure.getQuantity());
+        assertEquals(unit, measure.getUnit());
+        assertEquals(description, measure.getDescription());
+        assertEquals(originalText, measure.getOriginalText());
     }
 }

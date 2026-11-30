@@ -176,6 +176,35 @@ class RecipeTest {
         assertEquals(List.of("Cook"), recipe.getInstructions());
     }
 
+    @Test
+    void convertsMassAliasesAndLeadingDescriptionsWithoutChangingStoredFields() {
+        assertEquals(450.0,
+                ingredient("Chicken", 450.0, "grams Boneless skin").getWeightInGrams());
+        assertEquals(500.0,
+                ingredient("Chicken", 0.5, "kilogram").getWeightInGrams());
+        assertEquals(0.5,
+                ingredient("Spice", 500.0, "milligrams").getWeightInGrams());
+        assertEquals(25.0,
+                ingredient("Rice", 25.0, "gram").getWeightInGrams());
+
+        Ingredient ingredient = ingredient("Chicken", 450.0, "grams Boneless skin");
+        assertEquals("Chicken", ingredient.getName());
+        assertEquals(450.0, ingredient.getQuantity());
+        assertEquals("grams Boneless skin", ingredient.getUnit());
+        assertEquals("g", ingredient.getNormalizedUnit());
+        assertEquals("tbsp", ingredient("Ginger", 1.0,
+                "tablespoons finely chopped").getNormalizedUnit());
+        assertEquals("tsp", ingredient("Salt", 0.5,
+                "teaspoons").getNormalizedUnit());
+        assertEquals("cup", ingredient("Rice", 1.0,
+                "cups").getNormalizedUnit());
+        assertEquals("clove", ingredient("Garlic", 2.0,
+                "cloves minced").getNormalizedUnit());
+        assertEquals("pc", ingredient("Onion", 1.0,
+                "pieces diced").getNormalizedUnit());
+        assertNull(ingredient("Garnish", 1.0, "garnish").getWeightInGrams());
+    }
+
     private static Recipe recipe(String id, String name, String imageUrl, Integer servings) {
         return new Recipe(
                 id,
