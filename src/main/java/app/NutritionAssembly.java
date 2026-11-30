@@ -3,6 +3,8 @@ package app;
 import java.awt.Component;
 import java.awt.Window;
 
+import javax.swing.RootPaneContainer;
+
 import entity.Recipe;
 import data_access.UsdaNutritionDataAccess;
 import interface_adapter.view_nutrition.ViewNutritionController;
@@ -14,6 +16,7 @@ import use_case.view_nutrition.ViewNutritionInteractor;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
 import view.ViewNutritionDialog;
 import view.ViewNutritionView;
+import view.recipe_library.RecipesPanel;
 
 /** Constructs and retains the dependencies for the View Nutrition use case. */
 public final class NutritionAssembly {
@@ -35,6 +38,11 @@ public final class NutritionAssembly {
         final ViewNutritionView view = new ViewNutritionView(viewModel);
         view.setViewNutritionController(controller);
         dialog = new ViewNutritionDialog(owner, view);
+        if (owner instanceof RootPaneContainer) {
+            ((RootPaneContainer) owner).getRootPane().addPropertyChangeListener(
+                    RecipesPanel.NUTRITION_RECIPE_PROPERTY,
+                    event -> controller.prefetch((Recipe) event.getNewValue()));
+        }
     }
 
     /** Opens the reusable modal for the selected recipe. */
