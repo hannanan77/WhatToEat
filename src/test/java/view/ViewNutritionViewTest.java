@@ -278,7 +278,7 @@ class ViewNutritionViewTest {
                 successfulInteractor.execute(inputData);
                 retryFinished.countDown();
             }
-        }, rendered.viewModel);
+        }, rendered.viewModel, new SwingNutritionTaskRunner());
         rendered.view.setViewNutritionController(controller);
         rendered.viewModel.addPropertyChangeListener(event -> {
             if (rendered.viewModel.isLoading()) {

@@ -14,6 +14,7 @@ import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInteractor;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
+import view.SwingNutritionTaskRunner;
 import view.ViewNutritionDialog;
 import view.ViewNutritionView;
 import view.recipe_library.RecipesPanel;
@@ -33,7 +34,8 @@ public final class NutritionAssembly {
         final ViewNutritionInputBoundary interactor =
                 new ViewNutritionInteractor(nutritionDataAccess, presenter);
         final ViewNutritionController controller =
-                new ViewNutritionController(interactor, viewModel);
+                new ViewNutritionController(interactor, viewModel,
+                        new SwingNutritionTaskRunner());
 
         final ViewNutritionView view = new ViewNutritionView(viewModel);
         view.setViewNutritionController(controller);

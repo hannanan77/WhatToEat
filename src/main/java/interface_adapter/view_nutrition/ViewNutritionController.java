@@ -1,9 +1,7 @@
 package interface_adapter.view_nutrition;
 
 import java.util.Objects;
-import java.util.concurrent.ExecutionException;
-
-import javax.swing.SwingWorker;
+import java.util.concurrent.Future;
 
 import entity.Recipe;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
@@ -17,14 +15,26 @@ public class ViewNutritionController {
     private final ViewNutritionInputBoundary viewNutritionInteractor;
     private final ViewNutritionViewModel viewModel;
     private long requestSequence;
-    private SwingWorker<Void, Void> currentWorker;
+    /** Schedules work and delivers a failure notification on the UI thread. */
+    private final BackgroundTaskRunner taskRunner;
+    /** Current task handle, used only to request cancellation. */
+    private Future<?> currentTask;
     private Recipe prefetchedRecipe;
     private boolean dialogRequestActive;
 
-    public ViewNutritionController(ViewNutritionInputBoundary viewNutritionInteractor,
-                                   ViewNutritionViewModel viewModel) {
+    /**
+     * Creates a controller with an injected background runner.
+     * @param viewNutritionInteractor nutrition use-case input boundary
+     * @param viewModel current nutrition display state
+     * @param backgroundRunner background work and failure dispatcher
+     */
+    public ViewNutritionController(
+            final ViewNutritionInputBoundary viewNutritionInteractor,
+            final ViewNutritionViewModel viewModel,
+            final BackgroundTaskRunner backgroundRunner) {
         this.viewNutritionInteractor = Objects.requireNonNull(viewNutritionInteractor);
         this.viewModel = Objects.requireNonNull(viewModel);
+        this.taskRunner = Objects.requireNonNull(backgroundRunner);
     }
 
     /** Starts the lookup for the resolved recipe while its details are open. */
@@ -63,33 +73,12 @@ public class ViewNutritionController {
         final Integer servings = selectedRecipe == null
                 ? null : selectedRecipe.getServings();
         viewModel.setLoading(requestId, recipeName, servings);
-        cancelWorker();
+        cancelTask();
 
-        // USDA requests run away from the Swing event thread.
-        currentWorker = new SwingWorker<Void, Void>() {
-            @Override
-            protected Void doInBackground() {
-                viewNutritionInteractor.execute(inputData);
-                return null;
-            }
-
-            @Override
-            protected void done() {
-                if (isCancelled()) {
-                    return;
-                }
-                try {
-                    get();
-                }
-                catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                }
-                catch (ExecutionException exception) {
-                    viewModel.setError(requestId, "Nutrition information could not be retrieved.");
-                }
-            }
-        };
-        currentWorker.execute();
+        currentTask = taskRunner.submit(
+                () -> viewNutritionInteractor.execute(inputData),
+                () -> viewModel.setError(requestId,
+                        "Nutrition information could not be retrieved."));
     }
 
     /** Stops waiting and invalidates results for the closed dialog. */
@@ -97,13 +86,26 @@ public class ViewNutritionController {
         prefetchedRecipe = null;
         dialogRequestActive = false;
         viewModel.invalidateRequest(++requestSequence);
-        cancelWorker();
+        cancelTask();
     }
 
-    private void cancelWorker() {
-        if (currentWorker != null) {
-            currentWorker.cancel(true);
-            currentWorker = null;
+    private void cancelTask() {
+        if (currentTask != null) {
+            currentTask.cancel(true);
+            currentTask = null;
         }
+    }
+
+    /** Executes a Nutrition request outside the UI thread. */
+    @FunctionalInterface
+    public interface BackgroundTaskRunner {
+
+        /**
+         * Schedules work, reporting uncaught failures on the UI thread.
+         * @param task background work
+         * @param onFailure callback for a failed task that was not cancelled
+         * @return handle for requesting cancellation
+         */
+        Future<?> submit(Runnable task, Runnable onFailure);
     }
 }

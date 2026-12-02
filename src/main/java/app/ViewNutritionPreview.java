@@ -26,6 +26,7 @@ import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInteractor;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
+import view.SwingNutritionTaskRunner;
 import view.ViewNutritionDialog;
 import view.ViewNutritionView;
 
@@ -49,7 +50,8 @@ public class ViewNutritionPreview {
         final ViewNutritionInputBoundary inputBoundary =
                 new ViewNutritionInteractor(nutritionDataAccess, outputBoundary);
         final ViewNutritionController controller =
-                new ViewNutritionController(inputBoundary, viewModel);
+                new ViewNutritionController(inputBoundary, viewModel,
+                        new SwingNutritionTaskRunner());
 
         final ViewNutritionView view = new ViewNutritionView(viewModel);
         view.setViewNutritionController(controller);
