@@ -1,25 +1,36 @@
 package app;
 
 import data_access.FileRecipeLibraryDataAccess;
-import interface_adapter.add_recipe.AddRecipeController;
-import interface_adapter.add_recipe.AddRecipePresenter;
-import interface_adapter.add_recipe.AddRecipeViewModel;
-import use_case.add_recipe.AddRecipeDataAccessInterface;
-import use_case.add_recipe.AddRecipeInteractor;
 import view.AddRecipeView;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 /**
- * Runs Add Recipe using the shared file-based recipe storage.
+ * Opens Add Recipe independently for manual development checks.
+ * Uses the same default storage location as the main application.
  */
-public class AddRecipePreview {
+public final class AddRecipePreview {
 
+    private AddRecipePreview() {
+    }
+
+    /**
+     * Starts the standalone preview window.
+     *
+     * @param args command-line arguments
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            AddRecipeView view = createView(new FileRecipeLibraryDataAccess(
-                    FileRecipeLibraryDataAccess.defaultFile()), () -> {});
+            FileRecipeLibraryDataAccess recipeStore =
+                new FileRecipeLibraryDataAccess(
+                    FileRecipeLibraryDataAccess.defaultFile());
+
+            AddRecipeView view = AddRecipeAssembly.createView(
+                recipeStore,
+                () -> {
+                    // The standalone preview stays on this page after saving.
+                });
 
             JFrame window = new JFrame("WhatToEat - Add Recipe");
             window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -28,20 +39,5 @@ public class AddRecipePreview {
             window.setLocationRelativeTo(null);
             window.setVisible(true);
         });
-    }
-
-    static AddRecipeView createView(AddRecipeDataAccessInterface recipeStore,
-                                    Runnable onRecipeSaved) {
-        AddRecipeViewModel viewModel = new AddRecipeViewModel();
-        AddRecipeInteractor interactor =
-                new AddRecipeInteractor(recipeStore, new AddRecipePresenter(viewModel));
-        AddRecipeView view = new AddRecipeView(viewModel);
-        view.setController(new AddRecipeController(interactor));
-        viewModel.addPropertyChangeListener(event -> {
-            if (viewModel.isSuccessful()) {
-                SwingUtilities.invokeLater(onRecipeSaved);
-            }
-        });
-        return view;
     }
 }

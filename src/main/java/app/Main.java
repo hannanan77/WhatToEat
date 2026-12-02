@@ -113,7 +113,7 @@ public class Main {
         final AppNavigation navigation = new AppNavigation(mac);
         final String recipesPage = "Recipes";
         navigation.addPage(recipesPage, () -> recipesPanel);
-        navigation.addPage("Add Recipe", () -> AddRecipePreview.createView(library, () -> {
+        navigation.addPage("Add Recipe", () -> AddRecipeAssembly.createView(library, () -> {
             browseController.execute();
             navigation.showPage(recipesPage);
         }));
