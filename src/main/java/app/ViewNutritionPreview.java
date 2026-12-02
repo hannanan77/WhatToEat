@@ -5,6 +5,7 @@ import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.BorderFactory;
@@ -47,8 +48,12 @@ public class ViewNutritionPreview {
                 new ViewNutritionPresenter(viewModel);
         final PreviewNutritionDataAccess nutritionDataAccess =
                 new PreviewNutritionDataAccess();
+        final ExecutorService lookupExecutor =
+                NutritionAssembly.createLookupExecutor();
         final ViewNutritionInputBoundary inputBoundary =
-                new ViewNutritionInteractor(nutritionDataAccess, outputBoundary);
+                new ViewNutritionInteractor(nutritionDataAccess, outputBoundary,
+                        lookupExecutor, NutritionAssembly.LOOKUP_TIMEOUT,
+                        NutritionAssembly.createServingResolver());
         final ViewNutritionController controller =
                 new ViewNutritionController(inputBoundary, viewModel,
                         new SwingNutritionTaskRunner());
@@ -58,6 +63,8 @@ public class ViewNutritionPreview {
 
         final JFrame frame = new JFrame("WhatToEat - Nutrition Scenarios");
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        NutritionAssembly.shutDownLookupsOnClose(frame, lookupExecutor,
+                controller::cancelCurrentRequest);
         final JComboBox<PreviewScenario> scenarioSelector =
                 new JComboBox<>(PreviewScenario.values());
         final JButton openButton = new JButton("Open Nutrition Preview");

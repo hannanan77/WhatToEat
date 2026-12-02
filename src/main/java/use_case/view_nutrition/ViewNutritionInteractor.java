@@ -1,5 +1,6 @@
 package use_case.view_nutrition;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.DoubleSummaryStatistics;
 import java.util.HashSet;
@@ -9,19 +10,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import entity.Ingredient;
 import entity.Recipe;
-import use_case.recipe_library.OnlineRecipe;
+import use_case.view_nutrition.ServingResolver.Resolution;
 import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
@@ -37,10 +35,6 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
     private static final int CARBOHYDRATES = 2;
     private static final int FAT = 3;
     private static final int NUTRIENT_COUNT = 4;
-    private static final int MAX_SERVINGS = 50;
-    private static final int DEFAULT_IMPORTED_SERVINGS = 4;
-    private static final int MAX_CONCURRENT_LOOKUPS = 3;
-    private static final int RECIPE_LOOKUP_TIMEOUT_SECONDS = 25;
     // Mississippi State University Extension defines a pinch as 1/16 teaspoon.
     // A splash has no fixed standard. Use one teaspoon when a weight is supported.
     private static final Map<String, Double> DEFAULT_TEASPOONS = Map.of(
@@ -48,33 +42,34 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
             "dash", 1.0 / 8.0, "splash", 1.0);
     private static final Set<String> SPOON_UNITS = Set.of("tsp", "tbsp");
     private static final double VOLUME_DENSITY_TOLERANCE = 0.02;
-    private static final AtomicInteger LOOKUP_THREAD_SEQUENCE = new AtomicInteger();
-    private static final ExecutorService LOOKUP_EXECUTOR =
-            Executors.newFixedThreadPool(MAX_CONCURRENT_LOOKUPS, task -> {
-                final Thread thread = new Thread(task,
-                        "nutrition-lookup-" + LOOKUP_THREAD_SEQUENCE.incrementAndGet());
-                thread.setDaemon(true);
-                return thread;
-            });
-    private static final Pattern SERVES_PATTERN = Pattern.compile(
-            "(?i)\\bserves\\s*:?\\s*(\\d{1,2})\\b");
-    private static final Pattern MAKES_PATTERN = Pattern.compile(
-            "(?i)\\bmakes\\s+(\\d{1,2})\\s+(?:servings?|portions?)\\b");
-    private static final Pattern YIELD_PATTERN = Pattern.compile(
-            "(?i)\\byield\\s*:?\\s*(\\d{1,2})"
-                    + "\\s+(?:servings?|portions?)\\b");
-    private static final Pattern DIVIDE_PATTERN = Pattern.compile(
-            "(?i)\\bdivide\\s+(?:between|among)\\s+(\\d{1,2})\\s+(?:bowls|plates)\\b");
-    private static final List<Pattern> SERVING_PATTERNS = List.of(
-            SERVES_PATTERN, MAKES_PATTERN, YIELD_PATTERN, DIVIDE_PATTERN);
 
     private final NutritionDataAccessInterface nutritionDataAccess;
     private final ViewNutritionOutputBoundary presenter;
+    /** Schedules independent ingredient lookups. */
+    private final Executor lookupExecutor;
+    /** Maximum time to wait for the batch of lookups. */
+    private final long lookupTimeoutNanos;
+    /** Resolves the serving count and its provenance for each recipe. */
+    private final ServingResolver servingResolver;
 
-    public ViewNutritionInteractor(NutritionDataAccessInterface nutritionDataAccess,
-                                   ViewNutritionOutputBoundary presenter) {
-        this.nutritionDataAccess = nutritionDataAccess;
-        this.presenter = presenter;
+    /**
+     * Creates a use case with a caller-owned executor and a lookup deadline.
+     * @param dataAccess ingredient nutrition source
+     * @param output nutrition presentation boundary
+     * @param executor ingredient lookup executor
+     * @param lookupTimeout maximum time to wait for the batch of lookups
+     * @param resolver resolves the serving count and its provenance
+     */
+    public ViewNutritionInteractor(
+            final NutritionDataAccessInterface dataAccess,
+            final ViewNutritionOutputBoundary output,
+            final Executor executor, final Duration lookupTimeout,
+            final ServingResolver resolver) {
+        this.nutritionDataAccess = dataAccess;
+        this.presenter = output;
+        this.lookupExecutor = executor;
+        this.lookupTimeoutNanos = lookupTimeout.toNanos();
+        this.servingResolver = resolver;
     }
 
     @Override
@@ -109,16 +104,14 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
         final List<IngredientBreakdown> breakdown = new ArrayList<>();
         final List<String> notes = new ArrayList<>();
         final List<PreparedIngredient> preparedIngredients = new ArrayList<>();
-        final Map<String, CompletableFuture<Optional<IngredientNutritionData>>> lookups =
-                new LinkedHashMap<>();
         final Map<String, PreparedIngredient> lookupIngredients = new LinkedHashMap<>();
         final Map<String, Set<String>> portionRequirements = new LinkedHashMap<>();
         boolean complete = true;
         boolean containsEstimates = false;
-        final ServingResolution servingResolution = resolveServings(recipe);
-        final Integer servings = servingResolution.servings;
-        final Integer knownServings = servingResolution.provenance == ServingProvenance.DEFAULTED
-                ? null : servings;
+        final Resolution servingResolution = servingResolver.resolve(recipe);
+        final Integer servings = servingResolution.getServings();
+        final Integer knownServings = servingResolution.getKnownServings();
+        final ServingProvenance provenance = servingResolution.getProvenance();
 
         for (Ingredient ingredient : recipe.getIngredients()) {
             final PreparedIngredient prepared = prepareRecipeIngredient(
@@ -135,44 +128,16 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
             }
         }
 
-        for (Map.Entry<String, PreparedIngredient> lookup : lookupIngredients.entrySet()) {
-            final PreparedIngredient prepared = lookup.getValue();
-            final Set<String> requestedPortions =
-                    portionRequirements.get(lookup.getKey());
-            lookups.put(lookup.getKey(), CompletableFuture.supplyAsync(
-                    () -> requiresSeasoning(prepared) && !requestedPortions.isEmpty()
-                            ? nutritionDataAccess.findSeasoningWithPortions(
-                                    prepared.lookupName, requestedPortions)
-                            : !requestedPortions.isEmpty()
-                            ? nutritionDataAccess.findNutritionWithPortions(
-                                    prepared.lookupName, requestedPortions)
-                            : nutritionDataAccess.findNutrition(prepared.lookupName),
-                    LOOKUP_EXECUTOR));
-        }
-
-        final CompletableFuture<Void> finished = CompletableFuture.allOf(
-                lookups.values().toArray(new CompletableFuture<?>[0]));
-        for (CompletableFuture<?> lookup : lookups.values()) {
-            lookup.whenComplete((result, failure) -> {
-                if (failure != null) {
-                    finished.completeExceptionally(failure);
-                }
-            });
-        }
-        try {
-            finished.get(RECIPE_LOOKUP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException | ExecutionException | TimeoutException exception) {
-            lookups.values().forEach(lookup -> lookup.cancel(false));
-            throw exception;
-        }
+        final Map<String, Future<Optional<IngredientNutritionData>>>
+                lookups = lookupNutrition(lookupIngredients,
+                        portionRequirements);
 
         for (PreparedIngredient originalPrepared : preparedIngredients) {
             final Optional<IngredientNutritionData> nutrition =
                     originalPrepared.weightInGrams == null
                             && !originalPrepared.needsPortionWeight()
                             ? Optional.empty()
-                            : lookups.get(lookupKey(originalPrepared)).join();
+                            : lookups.get(lookupKey(originalPrepared)).get();
             final PreparedIngredient prepared = resolvePortionWeight(
                     originalPrepared, nutrition);
             final IngredientResult result = calculateIngredient(prepared, nutrition);
@@ -201,7 +166,7 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
         final boolean hasUsableData = totalNutrition.hasAnyValue();
         complete = complete && hasUsableData;
 
-        final boolean validServings = servings != null && servings > 0;
+        final boolean validServings = servingResolution.hasValidServings();
         final boolean perServingAvailable = validServings && hasUsableData;
         final NutritionValues perServingNutrition = perServingAvailable
                 ? divideNutrition(totalNutrition, servings)
@@ -210,10 +175,10 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
         if (!validServings) {
             notes.add("Per-serving nutrition is unavailable because the serving count is unknown.");
         }
-        else if (servingResolution.provenance == ServingProvenance.ESTIMATED) {
+        else if (provenance == ServingProvenance.ESTIMATED) {
             notes.add("Serving count was estimated from an explicit recipe instruction.");
         }
-        else if (servingResolution.provenance == ServingProvenance.DEFAULTED) {
+        else if (provenance == ServingProvenance.DEFAULTED) {
             notes.add("TheMealDB has no serving count. Assuming " + servings + " servings.");
         }
         if (!hasUsableData) {
@@ -225,44 +190,63 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
 
         final ViewNutritionOutputData outputData = new ViewNutritionOutputData(
                 requestId, recipe.getId(), recipe.getName(), servings,
-                servingResolution.provenance, totalNutrition, perServingNutrition,
+                provenance, totalNutrition, perServingNutrition,
                 breakdown, notes, complete,
                 perServingAvailable, containsEstimates);
         presenter.prepareSuccessView(outputData);
     }
 
-    private ServingResolution resolveServings(Recipe recipe) {
-        if (recipe.getServings() != null) {
-            return new ServingResolution(recipe.getServings(), ServingProvenance.GIVEN);
-        }
-
-        final Set<Integer> instructionCounts = new HashSet<>();
-        for (String instruction : recipe.getInstructions()) {
-            for (Pattern pattern : SERVING_PATTERNS) {
-                final Matcher matcher = pattern.matcher(instruction);
-                while (matcher.find()) {
-                    final int count = Integer.parseInt(matcher.group(1));
-                    if (count >= 1 && count <= MAX_SERVINGS
-                            && !startsServingRange(instruction, matcher.end(1))) {
-                        instructionCounts.add(count);
-                    }
+    private Map<String, Future<Optional<IngredientNutritionData>>>
+            lookupNutrition(final Map<String, PreparedIngredient> ingredients,
+                            final Map<String, Set<String>> portionRequirements)
+            throws InterruptedException, ExecutionException, TimeoutException {
+        final ExecutorCompletionService<Optional<IngredientNutritionData>>
+                completions = new ExecutorCompletionService<>(lookupExecutor);
+        final Map<String, Future<Optional<IngredientNutritionData>>> lookups =
+                new LinkedHashMap<>();
+        try {
+            for (Map.Entry<String, PreparedIngredient> entry
+                    : ingredients.entrySet()) {
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
                 }
+                final String key = entry.getKey();
+                final PreparedIngredient prepared = entry.getValue();
+                final Set<String> requestedPortions =
+                        portionRequirements.get(key);
+                lookups.put(key, completions.submit(
+                        () -> findNutrition(prepared, requestedPortions)));
             }
+            final long waitStarted = System.nanoTime();
+            for (int remaining = lookups.size(); remaining > 0; remaining--) {
+                final long timeLeft = lookupTimeoutNanos
+                        - (System.nanoTime() - waitStarted);
+                final Future<Optional<IngredientNutritionData>> completed =
+                        completions.poll(timeLeft, TimeUnit.NANOSECONDS);
+                if (completed == null) {
+                    throw new TimeoutException();
+                }
+                completed.get();
+            }
+            return lookups;
+        } catch (InterruptedException | ExecutionException
+                 | TimeoutException | RuntimeException exception) {
+            // Running lookups can still fill the cache for a newer recipe.
+            lookups.values().forEach(lookup -> lookup.cancel(false));
+            throw exception;
         }
-
-        if (instructionCounts.size() == 1) {
-            return new ServingResolution(instructionCounts.iterator().next(),
-                    ServingProvenance.ESTIMATED);
-        }
-        if (OnlineRecipe.isImportedRecipeId(recipe.getId())) {
-            return new ServingResolution(DEFAULT_IMPORTED_SERVINGS, ServingProvenance.DEFAULTED);
-        }
-        return new ServingResolution(null, ServingProvenance.UNKNOWN);
     }
 
-    private boolean startsServingRange(String instruction, int countEndIndex) {
-        final String remainder = instruction.substring(countEndIndex).trim();
-        return remainder.matches("^(?:-|–|—|to)\\s*\\d+.*");
+    private Optional<IngredientNutritionData> findNutrition(
+            final PreparedIngredient prepared,
+            final Set<String> requestedPortions) {
+        return requiresSeasoning(prepared) && !requestedPortions.isEmpty()
+                ? nutritionDataAccess.findSeasoningWithPortions(
+                        prepared.lookupName, requestedPortions)
+                : !requestedPortions.isEmpty()
+                ? nutritionDataAccess.findNutritionWithPortions(
+                        prepared.lookupName, requestedPortions)
+                : nutritionDataAccess.findNutrition(prepared.lookupName);
     }
 
     private PreparedIngredient prepareRecipeIngredient(String recipeId, Ingredient original,
@@ -599,16 +583,6 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
         CountInterpretation(String foodName, String requestedUnit) {
             this.foodName = foodName;
             this.requestedUnit = requestedUnit;
-        }
-    }
-
-    private static class ServingResolution {
-        private final Integer servings;
-        private final ServingProvenance provenance;
-
-        ServingResolution(Integer servings, ServingProvenance provenance) {
-            this.servings = servings;
-            this.provenance = provenance;
         }
     }
 }

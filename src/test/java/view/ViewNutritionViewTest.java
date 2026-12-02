@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,6 +41,7 @@ import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.view_nutrition.IngredientNutritionData;
 import use_case.view_nutrition.NutritionDataAccessInterface;
+import use_case.view_nutrition.ServingResolver;
 import use_case.view_nutrition.ViewNutritionInputData;
 import use_case.view_nutrition.ViewNutritionInteractor;
 import view.components.ThemeScrollBarUI;
@@ -48,6 +50,8 @@ class ViewNutritionViewTest {
 
     private static final int MODAL_WIDTH = 1040;
     private static final int MODAL_HEIGHT = 740;
+    private static final ServingResolver SERVING_RESOLVER =
+            new ServingResolver(recipeId -> false);
 
     @Test
     void completeNutritionHidesAllEstimateAndIncompleteUi() throws Exception {
@@ -263,7 +267,8 @@ class ViewNutritionViewTest {
         final ViewNutritionPresenter presenter =
                 new ViewNutritionPresenter(rendered.viewModel);
         final ViewNutritionInteractor successfulInteractor =
-                new ViewNutritionInteractor(dataAccess, presenter);
+                new ViewNutritionInteractor(dataAccess, presenter,
+                        Runnable::run, Duration.ofSeconds(1), SERVING_RESOLVER);
         final ViewNutritionController controller = new ViewNutritionController(inputData -> {
             if (attemptCount.incrementAndGet() == 1) {
                 started.countDown();
@@ -418,7 +423,8 @@ class ViewNutritionViewTest {
             final ViewNutritionPresenter presenter =
                     new ViewNutritionPresenter(viewModel);
             final ViewNutritionInteractor interactor =
-                    new ViewNutritionInteractor(dataAccess, presenter);
+                    new ViewNutritionInteractor(dataAccess, presenter,
+                            Runnable::run, Duration.ofSeconds(1), SERVING_RESOLVER);
             view.setSelectedRecipe(recipe);
             interactor.execute(new ViewNutritionInputData(0L, recipe));
             return new RenderedNutrition(view, viewModel);

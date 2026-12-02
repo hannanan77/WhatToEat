@@ -1,15 +1,21 @@
 package use_case.view_nutrition;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import entity.Ingredient;
 import entity.Recipe;
@@ -28,6 +34,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ViewNutritionInteractorTest {
 
     private static final double TOLERANCE = 0.000_001;
+    private static final Duration LOOKUP_TIMEOUT = Duration.ofSeconds(5);
+    private static final String IMPORTED_RECIPE_ID = "imported-recipe";
+    private static final ServingResolver SERVING_RESOLVER =
+            new ServingResolver(IMPORTED_RECIPE_ID::equals);
 
     @Test
     void testCalculateTotalNutrition() {
@@ -268,8 +278,9 @@ class ViewNutritionInteractorTest {
                 ingredient("five", 100.0, "g"),
                 ingredient("six", 100.0, "g"));
         CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
-        ViewNutritionInteractor interactor =
-                new ViewNutritionInteractor(dataAccess, outputBoundary);
+        ExecutorService lookupExecutor = Executors.newFixedThreadPool(3);
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, outputBoundary, lookupExecutor, LOOKUP_TIMEOUT, SERVING_RESOLVER);
         ExecutorService caller = Executors.newSingleThreadExecutor();
 
         try {
@@ -290,7 +301,291 @@ class ViewNutritionInteractorTest {
         finally {
             dataAccess.releaseRequests.countDown();
             caller.shutdownNow();
+            lookupExecutor.shutdownNow();
         }
+    }
+
+    @Test
+    void testInjectedExecutorCompletesInReverseOrderWithOneMissingIngredient() throws Exception {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("rice", nutrition(100.0, 10.0, 20.0, 5.0));
+        LinkedBlockingQueue<Runnable> queued = new LinkedBlockingQueue<>();
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, outputBoundary, queued::add, LOOKUP_TIMEOUT, SERVING_RESOLVER);
+        Recipe recipe = recipe(List.of(ingredient("rice", 100.0, "g"),
+                ingredient("missing", 100.0, "g")), 1);
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> request = caller.submit(() -> interactor.execute(
+                    new ViewNutritionInputData(76L, recipe)));
+            Runnable riceLookup = takeLookup(queued);
+            takeLookup(queued).run();
+            riceLookup.run();
+            request.get(5, TimeUnit.SECONDS);
+
+            assertNull(outputBoundary.errorMessage);
+            List<IngredientBreakdown> rows = outputBoundary.outputData.getIngredientBreakdown();
+            assertEquals("rice", rows.get(0).getIngredientName());
+            assertEquals(DataStatus.AVAILABLE, rows.get(0).getStatus());
+            assertEquals("missing", rows.get(1).getIngredientName());
+            assertEquals(DataStatus.NOT_AVAILABLE, rows.get(1).getStatus());
+            assertFalse(outputBoundary.outputData.isTotalComplete());
+        }
+        finally {
+            caller.shutdownNow();
+        }
+    }
+
+    @Test
+    void testLookupFailureCancelsUnfinishedLookupsWithoutWaitingForThem() throws Exception {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess() {
+            @Override
+            public Optional<IngredientNutritionData> findNutrition(String name) {
+                if ("broken".equals(name)) {
+                    throw new IllegalStateException("Nutrition service unavailable");
+                }
+                return super.findNutrition(name);
+            }
+        };
+        LinkedBlockingQueue<Runnable> queued = new LinkedBlockingQueue<>();
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, outputBoundary, queued::add, LOOKUP_TIMEOUT, SERVING_RESOLVER);
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> request = caller.submit(() -> interactor.execute(new ViewNutritionInputData(
+                    82L, recipe(List.of(ingredient("waiting", 100.0, "g"),
+                    ingredient("broken", 100.0, "g")), 1))));
+            Runnable unfinished = takeLookup(queued);
+            takeLookup(queued).run();
+            request.get(2, TimeUnit.SECONDS);
+            assertNull(outputBoundary.outputData);
+            assertEquals("Nutrition information could not be retrieved.", outputBoundary.errorMessage);
+            unfinished.run();
+            assertEquals(0, dataAccess.findCalls.get());
+        }
+        finally {
+            caller.shutdownNow();
+        }
+    }
+
+    @Test
+    void testMissingRecipeFailsWithoutSubmittingLookups() {
+        List<Runnable> queued = new ArrayList<>();
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                new FakeNutritionDataAccess(), outputBoundary, queued::add, LOOKUP_TIMEOUT, SERVING_RESOLVER);
+
+        interactor.execute(null);
+        assertEquals(0L, outputBoundary.errorRequestId);
+        assertEquals("Select a recipe before viewing nutrition.", outputBoundary.errorMessage);
+        interactor.execute(new ViewNutritionInputData(83L, null));
+        assertEquals(83L, outputBoundary.errorRequestId);
+        assertEquals("Select a recipe before viewing nutrition.", outputBoundary.errorMessage);
+        assertNull(outputBoundary.outputData);
+        assertTrue(queued.isEmpty());
+    }
+
+    @Test
+    void testImportedRecipePreservesServingDefaultAndEstimatedLookupResults() {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess() {
+            @Override
+            public Optional<Ingredient> findRecipePortion(
+                    String recipeId, Ingredient item, Integer knownServings) {
+                assertNull(knownServings);
+                return "side".equals(item.getName())
+                        ? Optional.of(ingredient("rice", 100.0, "g")) : Optional.empty();
+            }
+        };
+        dataAccess.addNutrition("rice", new IngredientNutritionData(
+                100.0, 10.0, 20.0, 5.0, true, null));
+        dataAccess.addNutrition("oil", new IngredientNutritionData(
+                900.0, 0.0, 0.0, 100.0, false, null, Map.of(), false, 0.9));
+        Recipe recipe = new Recipe(IMPORTED_RECIPE_ID, "Imported recipe", List.of(
+                ingredient("side", null, "to serve"), ingredient("oil", 1.0, "tbsp")),
+                List.of("Cook"), null, null);
+
+        ViewNutritionOutputData output = execute(recipe, dataAccess);
+
+        assertEquals(4, output.getServings());
+        assertEquals(ServingProvenance.DEFAULTED, output.getServingProvenance());
+        assertTrue(output.getNotes().contains("TheMealDB has no serving count. Assuming 4 servings."));
+        assertStatusCounts(output, 0, 2, 0);
+        assertTrue(output.getIngredientBreakdown().get(0).getNote()
+                .contains("estimated weight and estimated nutrition data"));
+        assertTrue(output.getIngredientBreakdown().get(1).getNote()
+                .contains("documented food-category average weight"));
+    }
+
+    @Test
+    void testLookupResultsReuseOnlyCompatibleDocumentedVolumeWeights() {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("sauce", new IngredientNutritionData(
+                100.0, 10.0, 20.0, 5.0, false, null,
+                Map.of("tsp", 4.0, "cup", 100.0, "pc", 10.0)));
+        dataAccess.addNutrition("broth", new IngredientNutritionData(
+                100.0, 10.0, 20.0, 5.0, false, null,
+                Map.of("tsp", 5.0, "cup", 25.0)));
+        Recipe recipe = recipe(List.of(ingredient("sauce", 1.0, "tbsp"),
+                ingredient("broth", 1.0, "fl oz")), 1);
+
+        ViewNutritionOutputData output = execute(recipe, dataAccess);
+
+        assertStatusCounts(output, 1, 0, 1);
+        assertEquals(4.0 * Ingredient.millilitresPerUnit("tbsp")
+                        / Ingredient.millilitresPerUnit("tsp"),
+                output.getTotalNutrition().getCaloriesKcal(), TOLERANCE);
+        assertFalse(output.isTotalComplete());
+    }
+
+    @Test
+    void testInjectedDeadlineCancelsQueuedLookup() {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        List<Runnable> queued = new ArrayList<>();
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, outputBoundary, queued::add, Duration.ZERO, SERVING_RESOLVER);
+
+        interactor.execute(new ViewNutritionInputData(77L,
+                recipe(List.of(ingredient("rice", 100.0, "g")), 1)));
+
+        assertNull(outputBoundary.outputData);
+        assertEquals("Nutrition lookup timed out. Check your connection and try again.",
+                outputBoundary.errorMessage);
+        assertEquals(1, queued.size());
+        queued.get(0).run();
+        assertEquals(0, dataAccess.findCalls.get());
+    }
+
+    @Test
+    void testRejectedSubmissionCancelsPreviouslyQueuedLookup() {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        List<Runnable> queued = new ArrayList<>();
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(dataAccess, outputBoundary, task -> {
+            if (!queued.isEmpty()) {
+                throw new RejectedExecutionException("Lookup pool closed");
+            }
+            queued.add(task);
+        }, LOOKUP_TIMEOUT, SERVING_RESOLVER);
+
+        interactor.execute(new ViewNutritionInputData(78L, recipe(List.of(
+                ingredient("rice", 100.0, "g"), ingredient("beans", 100.0, "g")), 1)));
+
+        assertNull(outputBoundary.outputData);
+        assertEquals("Nutrition information could not be retrieved.", outputBoundary.errorMessage);
+        assertEquals(1, queued.size());
+        queued.get(0).run();
+        assertEquals(0, dataAccess.findCalls.get());
+    }
+
+    @Test
+    void testAlreadyInterruptedRequestDoesNotSubmitLookups() throws Exception {
+        List<Runnable> queued = new ArrayList<>();
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                new FakeNutritionDataAccess(), outputBoundary, queued::add, LOOKUP_TIMEOUT, SERVING_RESOLVER);
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try {
+            Future<Boolean> interrupted = caller.submit(() -> {
+                Thread.currentThread().interrupt();
+                interactor.execute(new ViewNutritionInputData(79L,
+                        recipe(List.of(ingredient("rice", 100.0, "g")), 1)));
+                return Thread.currentThread().isInterrupted();
+            });
+            assertTrue(interrupted.get(5, TimeUnit.SECONDS));
+            assertTrue(queued.isEmpty());
+            assertNull(outputBoundary.outputData);
+            assertNull(outputBoundary.errorMessage);
+        }
+        finally {
+            caller.shutdownNow();
+        }
+    }
+
+    @Test
+    void testReplacementSkipsCanceledWorkAndReusesRunningLookup() throws Exception {
+        LinkedBlockingQueue<Runnable> queued = new LinkedBlockingQueue<>();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch interrupted = new CountDownLatch(1);
+        AtomicReference<Thread> requestThread = new AtomicReference<>();
+        AtomicInteger skippedIngredientCalls = new AtomicInteger();
+        AtomicInteger sharedLoads = new AtomicInteger();
+        Map<String, IngredientNutritionData> cache = new ConcurrentHashMap<>();
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess() {
+            @Override
+            public Optional<IngredientNutritionData> findNutrition(String name) {
+                if ("canceled".equals(name)) {
+                    skippedIngredientCalls.incrementAndGet();
+                    return Optional.empty();
+                }
+                return Optional.of(cache.computeIfAbsent(name, ignored -> {
+                    sharedLoads.incrementAndGet();
+                    started.countDown();
+                    try {
+                        if (!release.await(5, TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("Test did not release the lookup");
+                        }
+                    }
+                    catch (InterruptedException exception) {
+                        interrupted.countDown();
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(exception);
+                    }
+                    return nutrition(100.0, 10.0, 20.0, 5.0);
+                }));
+            }
+        };
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, outputBoundary, queued::add, LOOKUP_TIMEOUT, SERVING_RESOLVER);
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        ExecutorService lookupWorker = Executors.newSingleThreadExecutor();
+        try {
+            Future<Boolean> first = caller.submit(() -> {
+                requestThread.set(Thread.currentThread());
+                interactor.execute(new ViewNutritionInputData(80L, recipe(List.of(
+                        ingredient("rice", 100.0, "g"), ingredient("canceled", 100.0, "g")), 1)));
+                return Thread.currentThread().isInterrupted();
+            });
+            Future<?> sharedLookup = lookupWorker.submit(takeLookup(queued));
+            Runnable canceledLookup = takeLookup(queued);
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            requestThread.get().interrupt();
+            assertTrue(first.get(5, TimeUnit.SECONDS));
+            assertNull(outputBoundary.outputData);
+            assertNull(outputBoundary.errorMessage);
+
+            Future<?> second = caller.submit(() -> interactor.execute(new ViewNutritionInputData(
+                    81L, recipe(List.of(ingredient("rice", 200.0, "g")), 1))));
+            Future<?> skipped = lookupWorker.submit(canceledLookup);
+            Future<?> replacement = lookupWorker.submit(takeLookup(queued));
+            release.countDown();
+            sharedLookup.get(5, TimeUnit.SECONDS);
+            skipped.get(5, TimeUnit.SECONDS);
+            replacement.get(5, TimeUnit.SECONDS);
+            second.get(5, TimeUnit.SECONDS);
+
+            assertEquals(1, interrupted.getCount());
+            assertEquals(1, sharedLoads.get());
+            assertEquals(0, skippedIngredientCalls.get());
+            assertNull(outputBoundary.errorMessage);
+            assertEquals(81L, outputBoundary.outputData.getRequestId());
+            assertNutrition(outputBoundary.outputData.getTotalNutrition(), 200.0, 20.0, 40.0, 10.0);
+        }
+        finally {
+            release.countDown();
+            caller.shutdownNow();
+            lookupWorker.shutdownNow();
+        }
+    }
+
+    private static Runnable takeLookup(LinkedBlockingQueue<Runnable> queued) throws InterruptedException {
+        Runnable lookup = queued.poll(5, TimeUnit.SECONDS);
+        assertNotNull(lookup);
+        return lookup;
     }
 
     @Test
@@ -627,7 +922,7 @@ class ViewNutritionInteractorTest {
                 };
         CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
         ViewNutritionInteractor interactor =
-                new ViewNutritionInteractor(failingDataAccess, outputBoundary);
+                new ViewNutritionInteractor(failingDataAccess, outputBoundary, Runnable::run, LOOKUP_TIMEOUT, SERVING_RESOLVER);
 
         interactor.execute(new ViewNutritionInputData(75L,
                 recipe(List.of(ingredient("rice", 100.0, "g")), 1)));
@@ -737,7 +1032,7 @@ class ViewNutritionInteractorTest {
             Recipe recipe, FakeNutritionDataAccess dataAccess) {
         CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
         ViewNutritionInteractor interactor =
-                new ViewNutritionInteractor(dataAccess, outputBoundary);
+                new ViewNutritionInteractor(dataAccess, outputBoundary, Runnable::run, LOOKUP_TIMEOUT, SERVING_RESOLVER);
 
         interactor.execute(new ViewNutritionInputData(73L, recipe));
 
@@ -864,6 +1159,7 @@ class ViewNutritionInteractorTest {
     private static class CapturingOutputBoundary
             implements ViewNutritionOutputBoundary {
         private ViewNutritionOutputData outputData;
+        private long errorRequestId;
         private String errorMessage;
 
         @Override
@@ -873,6 +1169,7 @@ class ViewNutritionInteractorTest {
 
         @Override
         public void prepareFailView(long requestId, String errorMessage) {
+            this.errorRequestId = requestId;
             this.errorMessage = errorMessage;
         }
     }
