@@ -27,6 +27,9 @@ import entity.Recipe;
 import org.junit.jupiter.api.Test;
 import use_case.recipe_library.OnlineRecipe;
 import use_case.view_nutrition.IngredientNutritionData;
+import use_case.view_nutrition.IngredientWeightLookup;
+import use_case.view_nutrition.IngredientWeightResolver;
+import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ViewNutritionInputData;
 import use_case.view_nutrition.ViewNutritionInteractor;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
@@ -80,12 +83,13 @@ class NutritionAssemblyTest {
                 throw new AssertionError(errorMessage);
             }
         };
+        NutritionDataAccessInterface dataAccess = name -> Optional.of(
+                new IngredientNutritionData(200.0, 10.0, 20.0, 5.0, false, null));
+        IngredientWeightLookup weightLookup = new IngredientWeightLookup() { };
         ViewNutritionInteractor interactor = new ViewNutritionInteractor(
-                name -> Optional.of(new IngredientNutritionData(
-                        200.0, 10.0, 20.0, 5.0, false, null)),
-                output, Runnable::run,
-                NutritionAssembly.LOOKUP_TIMEOUT,
-                NutritionAssembly.createServingResolver());
+                dataAccess, output, Runnable::run, NutritionAssembly.LOOKUP_TIMEOUT,
+                NutritionAssembly.createServingResolver(),
+                new IngredientWeightResolver(weightLookup));
         List<Ingredient> ingredients = List.of(new Ingredient("rice", 100.0, "g"));
         Recipe imported = new Recipe(OnlineRecipe.idForMeal("123"), "Rice",
                 ingredients, List.of("Cook."), null, null);

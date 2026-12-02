@@ -21,6 +21,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import use_case.view_nutrition.IngredientNutritionData;
+import use_case.view_nutrition.IngredientWeightLookup;
+import use_case.view_nutrition.NutritionDataAccessInterface;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -66,7 +68,7 @@ class UsdaNutritionDataAccessTest {
         assertFalse(nutrition.isEstimatedNutritionData());
         assertTrue(nutrition.getNote().contains("Rice, brown, cooked"));
         assertTrue(nutrition.getNote().contains("FDC ID 123"));
-        assertEquals(UsdaNutritionDataAccess.SEARCH_URL + "?api_key=test-key",
+        assertEquals(UsdaHttpClient.SEARCH_URL + "?api_key=test-key",
                 requestedUrl.get());
         assertFalse(requestedUrl.get().contains("dataType="));
 
@@ -105,7 +107,7 @@ class UsdaNutritionDataAccessTest {
             String body = new JSONObject().put("query", "rice").toString();
 
             assertEquals("{\"foods\":[]}\n",
-                    UsdaNutritionDataAccess.post(url, body));
+                    UsdaHttpClient.post(url, body));
             assertEquals("POST", method.get());
             assertEquals("application/json", contentType.get());
             assertEquals("rice", new JSONObject(requestBody.get()).getString("query"));
@@ -134,7 +136,7 @@ class UsdaNutritionDataAccessTest {
                     + "/fdc/v1/food/90?api_key=test-key";
 
             assertEquals("{\"foodPortions\":[]}",
-                    UsdaNutritionDataAccess.get(url));
+                    UsdaHttpClient.get(url));
             assertEquals("GET", method.get());
         }
         finally {
@@ -193,7 +195,7 @@ class UsdaNutritionDataAccessTest {
                 nutrition.getPortionWeightG("cup").orElseThrow(), TOLERANCE);
         assertEquals("clove",
                 nutrition.getUnambiguousCountPortionUnit().orElseThrow());
-        assertEquals(UsdaNutritionDataAccess.FOOD_DETAILS_URL
+        assertEquals(UsdaHttpClient.FOOD_DETAILS_URL
                 + "90?api_key=key", detailsUrl.get());
 
         dataAccess.findNutritionWithPortions(" garlic ");
@@ -268,12 +270,68 @@ class UsdaNutritionDataAccessTest {
                 + "\"description\":\"Pepper, black, raw\","
                 + "\"dataType\":\"Foundation\","
                 + "\"foodCategory\":\"Spices and Herbs\","
+                + "\"foodMeasures\":[{\"amount\":1,"
+                + "\"measureUnitName\":\"tsp\",\"gramWeight\":2.3}],"
                 + "\"foodNutrients\":["
                 + completeNutrients(251.0, 10.4, 64.0, 3.3) + "]}]}";
         UsdaNutritionDataAccess dataAccess =
                 new UsdaNutritionDataAccess("key", url -> response);
 
         assertTrue(dataAccess.findNutrition("Pepper").orElseThrow().isSeasoning());
+        NutritionDataAccessInterface lookup = dataAccess;
+        IngredientNutritionData seasoning = lookup.findSeasoningWithPortions(
+                "Pepper", Set.of("tsp")).orElseThrow();
+        assertTrue(seasoning.isSeasoning());
+        assertEquals(2.3, seasoning.getPortionWeightG("tsp").orElseThrow(),
+                TOLERANCE);
+    }
+
+    @Test
+    void testSpecializedSeasoningLookupCanRejectAnOrdinaryMatch() {
+        String response = foods(food(96, "Onions, raw", "Foundation",
+                completeNutrients(40.0, 1.1, 9.34, 0.1)));
+        NutritionDataAccessInterface lookup =
+                new UsdaNutritionDataAccess("key", url -> response);
+
+        assertFalse(lookup.findNutrition("Onion").orElseThrow().isSeasoning());
+        assertTrue(lookup.findSeasoningWithPortions("Onion", Set.of("tsp"))
+                .isEmpty());
+        assertTrue(lookup.findNutrition("Onion").isPresent());
+    }
+
+    @Test
+    void testUnavailablePortionDetailsPreserveVerifiedNutrition() {
+        String response = foods(food(97, "Flour, raw", "Foundation",
+                completeNutrients(364.0, 10.0, 76.0, 1.0)));
+        AtomicInteger detailRequests = new AtomicInteger();
+        NutritionDataAccessInterface lookup = new UsdaNutritionDataAccess(
+                "key", (url, body) -> response, url -> {
+                    detailRequests.incrementAndGet();
+                    throw new IOException("Details unavailable");
+                });
+
+        IngredientNutritionData result = lookup.findNutritionWithPortions(
+                "Flour", Set.of("cup")).orElseThrow();
+        assertEquals(364.0, result.getCaloriesKcalPer100g(), TOLERANCE);
+        assertTrue(result.getPortionWeightG("cup").isEmpty());
+        assertEquals(1, detailRequests.get());
+    }
+
+    @Test
+    void testRecipePortionLookupUsesKnownServingsWithoutCallingUsda() {
+        IngredientWeightLookup references = new UsdaNutritionDataAccess(
+                "key", url -> {
+                    throw new AssertionError("Reference lookup should stay local");
+                });
+        Ingredient lime = new Ingredient("Lime", null, "to serve");
+
+        assertTrue(references.findRecipePortion("themealdb-53211", lime, null)
+                .isEmpty());
+        Ingredient result = references.findRecipePortion("themealdb-53211", lime, 3)
+                .orElseThrow();
+        assertEquals("raw lime juice", result.getName());
+        assertEquals(16.5, result.getQuantity(), TOLERANCE);
+        assertEquals("g", result.getUnit());
     }
 
     @Test

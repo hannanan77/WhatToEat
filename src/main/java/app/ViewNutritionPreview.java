@@ -23,6 +23,8 @@ import interface_adapter.view_nutrition.ViewNutritionController;
 import interface_adapter.view_nutrition.ViewNutritionPresenter;
 import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import use_case.view_nutrition.IngredientNutritionData;
+import use_case.view_nutrition.IngredientWeightLookup;
+import use_case.view_nutrition.IngredientWeightResolver;
 import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInteractor;
@@ -53,7 +55,8 @@ public class ViewNutritionPreview {
         final ViewNutritionInputBoundary inputBoundary =
                 new ViewNutritionInteractor(nutritionDataAccess, outputBoundary,
                         lookupExecutor, NutritionAssembly.LOOKUP_TIMEOUT,
-                        NutritionAssembly.createServingResolver());
+                        NutritionAssembly.createServingResolver(),
+                        new IngredientWeightResolver(nutritionDataAccess));
         final ViewNutritionController controller =
                 new ViewNutritionController(inputBoundary, viewModel,
                         new SwingNutritionTaskRunner());
@@ -188,7 +191,7 @@ public class ViewNutritionPreview {
 
     /** Supplies deterministic preview values without calling an external API. */
     private static class PreviewNutritionDataAccess
-            implements NutritionDataAccessInterface {
+            implements NutritionDataAccessInterface, IngredientWeightLookup {
 
         private final AtomicBoolean loadingDelayPending = new AtomicBoolean();
         private final AtomicBoolean errorPending = new AtomicBoolean();

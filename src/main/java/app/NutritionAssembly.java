@@ -19,7 +19,7 @@ import interface_adapter.view_nutrition.ViewNutritionController;
 import interface_adapter.view_nutrition.ViewNutritionPresenter;
 import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import use_case.recipe_library.OnlineRecipe;
-import use_case.view_nutrition.NutritionDataAccessInterface;
+import use_case.view_nutrition.IngredientWeightResolver;
 import use_case.view_nutrition.ServingResolver;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInteractor;
@@ -41,7 +41,7 @@ public final class NutritionAssembly {
 
     /** Creates one reusable Nutrition dependency graph for the supplied owner. */
     public NutritionAssembly(Window owner) {
-        final NutritionDataAccessInterface nutritionDataAccess =
+        final UsdaNutritionDataAccess nutritionDataAccess =
                 new UsdaNutritionDataAccess();
         final ViewNutritionViewModel viewModel = new ViewNutritionViewModel();
         final ViewNutritionOutputBoundary presenter =
@@ -50,7 +50,8 @@ public final class NutritionAssembly {
         final ViewNutritionInputBoundary interactor =
                 new ViewNutritionInteractor(nutritionDataAccess, presenter,
                         lookupExecutor, LOOKUP_TIMEOUT,
-                        createServingResolver());
+                        createServingResolver(),
+                        new IngredientWeightResolver(nutritionDataAccess));
         final ViewNutritionController controller =
                 new ViewNutritionController(interactor, viewModel,
                         new SwingNutritionTaskRunner());

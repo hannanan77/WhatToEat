@@ -40,6 +40,8 @@ import interface_adapter.view_nutrition.ViewNutritionPresenter;
 import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.view_nutrition.IngredientNutritionData;
+import use_case.view_nutrition.IngredientWeightLookup;
+import use_case.view_nutrition.IngredientWeightResolver;
 import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ServingResolver;
 import use_case.view_nutrition.ViewNutritionInputData;
@@ -268,7 +270,8 @@ class ViewNutritionViewTest {
                 new ViewNutritionPresenter(rendered.viewModel);
         final ViewNutritionInteractor successfulInteractor =
                 new ViewNutritionInteractor(dataAccess, presenter,
-                        Runnable::run, Duration.ofSeconds(1), SERVING_RESOLVER);
+                        Runnable::run, Duration.ofSeconds(1), SERVING_RESOLVER,
+                        new IngredientWeightResolver(dataAccess));
         final ViewNutritionController controller = new ViewNutritionController(inputData -> {
             if (attemptCount.incrementAndGet() == 1) {
                 started.countDown();
@@ -424,7 +427,8 @@ class ViewNutritionViewTest {
                     new ViewNutritionPresenter(viewModel);
             final ViewNutritionInteractor interactor =
                     new ViewNutritionInteractor(dataAccess, presenter,
-                            Runnable::run, Duration.ofSeconds(1), SERVING_RESOLVER);
+                            Runnable::run, Duration.ofSeconds(1), SERVING_RESOLVER,
+                            new IngredientWeightResolver(dataAccess));
             view.setSelectedRecipe(recipe);
             interactor.execute(new ViewNutritionInputData(0L, recipe));
             return new RenderedNutrition(view, viewModel);
@@ -557,7 +561,7 @@ class ViewNutritionViewTest {
     }
 
     private static final class FakeNutritionDataAccess
-            implements NutritionDataAccessInterface {
+            implements NutritionDataAccessInterface, IngredientWeightLookup {
         private final Map<String, IngredientNutritionData> nutritionByName =
                 new HashMap<>();
         private final Map<String, Double> estimatedWeightByName = new HashMap<>();
