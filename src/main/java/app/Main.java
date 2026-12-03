@@ -1,5 +1,8 @@
 package app;
 
+import java.net.URL;
+
+import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
@@ -36,6 +39,13 @@ public class Main {
     private static void showApplication() {
         final JFrame mainFrame = new JFrame("WhatToEat");
         mainFrame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+
+        URL logoUrl = Main.class.getResource("/images/logo.jpg");
+        if (logoUrl != null) {
+            mainFrame.setIconImage(new ImageIcon(logoUrl).getImage());
+        } else {
+            System.err.println("Logo not found: /images/logo.jpg");
+        }
 
         final FileRecipeLibraryDataAccess library =
                 new FileRecipeLibraryDataAccess(FileRecipeLibraryDataAccess.defaultFile());
@@ -104,7 +114,7 @@ public class Main {
             navigation.showPage(recipesPage);
         }));
         navigation.addPage("Weekly Meal Plan", () ->
-                WeeklyMealPlanPreview.createPlanner(recipeId -> {
+                WeeklyMealPlanAssembly.createPlanner(recipeId -> {
                     navigation.showPage(recipesPage);
                     browseController.execute(() -> recipesPanel.showSavedRecipe(recipeId));
                 }));

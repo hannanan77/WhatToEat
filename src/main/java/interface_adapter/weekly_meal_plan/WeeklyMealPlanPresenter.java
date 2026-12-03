@@ -3,6 +3,12 @@ package interface_adapter.weekly_meal_plan;
 import use_case.weekly_meal_plan.WeeklyMealPlanOutputBoundary;
 import use_case.weekly_meal_plan.WeeklyMealPlanOutputData;
 
+import use_case.weekly_meal_plan.RecipeChoice;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /** Updates the view model with use case results. */
 public class WeeklyMealPlanPresenter
         implements WeeklyMealPlanOutputBoundary {
@@ -19,6 +25,19 @@ public class WeeklyMealPlanPresenter
             WeeklyMealPlanOutputData outputData) {
         viewModel.showSuccess(outputData.getEntries(), outputData.getAssignments(),
                 outputData.getMessage());
+    }
+
+    @Override
+    public void presentRecipeChoices(List<RecipeChoice> choices) {
+        Map<String, String> names = new HashMap<>();
+        Map<String, String> images = new HashMap<>();
+        for (RecipeChoice choice : choices) {
+            names.put(choice.id, choice.name);
+            if (!choice.imageLocation.isBlank()) {
+                images.put(choice.id, choice.imageLocation);
+            }
+        }
+        viewModel.showRecipeChoices(names, images);
     }
 
     @Override

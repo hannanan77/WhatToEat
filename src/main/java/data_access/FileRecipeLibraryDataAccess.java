@@ -111,7 +111,10 @@ public class FileRecipeLibraryDataAccess implements
         if (!Files.exists(file)) {
             return new ArrayList<>();
         }
-        String json = Files.readString(file, StandardCharsets.UTF_8);
+        return parseRecipeObjects(Files.readString(file, StandardCharsets.UTF_8));
+    }
+
+    static List<JSONObject> parseRecipeObjects(String json) throws IOException {
         if (json.isBlank()) {
             return new ArrayList<>();
         }

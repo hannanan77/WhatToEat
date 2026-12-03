@@ -73,7 +73,7 @@ public class MealPlan {
      */
     public MealPlanEntry getEntry(LocalDate date, String mealType) {
         validateDate(date);
-        String normalized = validateMealType(mealType);
+        String normalized = MealPlanEntry.normalizeMealType(mealType);
         for (MealPlanEntry entry : entries) {
             if (entry.getDate().equals(date) && entry.getMealType().equals(normalized)) {
                 return entry;
@@ -82,12 +82,23 @@ public class MealPlan {
         return null;
     }
 
+    /** Copies assignments to the same relative days of another week. */
+    public MealPlan movedTo(LocalDate destination) {
+        MealPlan moved = new MealPlan(destination);
+        for (MealPlanEntry entry : entries) {
+            long offset = entry.getDate().toEpochDay() - weekStartDate.toEpochDay();
+            moved.addEntry(new MealPlanEntry(destination.plusDays(offset),
+                    entry.getMealType(), entry.getRecipeId()));
+        }
+        return moved;
+    }
+
     private void validateEntry(MealPlanEntry entry) {
         if (entry == null) {
             throw new IllegalArgumentException("Entry must not be null.");
         }
         validateDate(entry.getDate());
-        validateMealType(entry.getMealType());
+        MealPlanEntry.normalizeMealType(entry.getMealType());
     }
 
     private void validateDate(LocalDate date) {
@@ -97,17 +108,4 @@ public class MealPlan {
         }
     }
 
-    private String validateMealType(String mealType) {
-        if (mealType == null) {
-            throw new IllegalArgumentException("Meal type must not be null.");
-        }
-        String normalized = mealType.trim();
-        if (!normalized.equals("Breakfast") && !normalized.equals("Lunch")
-                && !normalized.equals("Dinner")) {
-            throw new IllegalArgumentException(
-                    "Meal type must be Breakfast, Lunch, or Dinner.");
-        }
-        return normalized;
-    }
 }
-

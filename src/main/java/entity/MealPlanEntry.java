@@ -24,6 +24,18 @@ public class MealPlanEntry {
             throw new IllegalArgumentException("Date must not be null.");
         }
 
+        String normalizedMealType = normalizeMealType(mealType);
+
+        if (recipeId == null || recipeId.isBlank()) {
+            throw new IllegalArgumentException("Recipe ID must not be blank.");
+        }
+
+        this.date = date;
+        this.mealType = normalizedMealType;
+        this.recipeId = recipeId.trim();
+    }
+
+    static String normalizeMealType(String mealType) {
         if (mealType == null) {
             throw new IllegalArgumentException("Meal type must not be null.");
         }
@@ -38,13 +50,7 @@ public class MealPlanEntry {
             );
         }
 
-        if (recipeId == null || recipeId.isBlank()) {
-            throw new IllegalArgumentException("Recipe ID must not be blank.");
-        }
-
-        this.date = date;
-        this.mealType = normalizedMealType;
-        this.recipeId = recipeId.trim();
+        return normalizedMealType;
     }
 
     public LocalDate getDate() {
