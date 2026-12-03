@@ -7,6 +7,7 @@ import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /** Stores display data and notifies the view when it changes. */
 public class WeeklyMealPlanViewModel {
@@ -15,10 +16,25 @@ public class WeeklyMealPlanViewModel {
 
     private List<String> entries = new ArrayList<>();
     private List<MealPlanEntry> assignments = List.of();
+    private Map<String, String> recipeNames = Map.of();
+    private Map<String, String> recipeImages = Map.of();
     private String message = "";
 
     public List<String> getEntries() {
         return Collections.unmodifiableList(entries);
+    }
+
+    void showRecipeChoices(Map<String, String> names, Map<String, String> images) {
+        recipeNames = Map.copyOf(names);
+        recipeImages = Map.copyOf(images);
+    }
+
+    public Map<String, String> getRecipeNames() {
+        return recipeNames;
+    }
+
+    public Map<String, String> getRecipeImages() {
+        return recipeImages;
     }
 
     public String getMessage() {

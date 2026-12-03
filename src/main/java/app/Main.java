@@ -118,7 +118,7 @@ public class Main {
             navigation.showPage(recipesPage);
         }));
         navigation.addPage("Weekly Meal Plan", () ->
-                WeeklyMealPlanPreview.createPlanner(recipeId -> {
+                WeeklyMealPlanAssembly.createPlanner(recipeId -> {
                     navigation.showPage(recipesPage);
                     browseController.execute(() -> recipesPanel.showSavedRecipe(recipeId));
                 }));
