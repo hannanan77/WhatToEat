@@ -80,7 +80,8 @@ public class Main {
                         new DeleteRecipeInteractor(
                                 library,
                                 new DeleteRecipePresenter(viewModel, browseController::execute)),
-                        viewModel);
+                        viewModel,
+                        browseController::execute);
         recipesPanel.setDeleteAction(deleteController::execute);
         recipesPanel.setImportAction(importController::execute);
         recipesPanel.setRecipeResolver(selectionController);
