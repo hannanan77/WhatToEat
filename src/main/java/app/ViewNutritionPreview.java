@@ -5,6 +5,7 @@ import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.BorderFactory;
@@ -22,10 +23,13 @@ import interface_adapter.view_nutrition.ViewNutritionController;
 import interface_adapter.view_nutrition.ViewNutritionPresenter;
 import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import use_case.view_nutrition.IngredientNutritionData;
+import use_case.view_nutrition.IngredientWeightLookup;
+import use_case.view_nutrition.IngredientWeightResolver;
 import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInteractor;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
+import view.SwingNutritionTaskRunner;
 import view.ViewNutritionDialog;
 import view.ViewNutritionView;
 
@@ -46,16 +50,24 @@ public class ViewNutritionPreview {
                 new ViewNutritionPresenter(viewModel);
         final PreviewNutritionDataAccess nutritionDataAccess =
                 new PreviewNutritionDataAccess();
+        final ExecutorService lookupExecutor =
+                NutritionAssembly.createLookupExecutor();
         final ViewNutritionInputBoundary inputBoundary =
-                new ViewNutritionInteractor(nutritionDataAccess, outputBoundary);
+                new ViewNutritionInteractor(nutritionDataAccess, outputBoundary,
+                        lookupExecutor, NutritionAssembly.LOOKUP_TIMEOUT,
+                        NutritionAssembly.createServingResolver(),
+                        new IngredientWeightResolver(nutritionDataAccess));
         final ViewNutritionController controller =
-                new ViewNutritionController(inputBoundary, viewModel);
+                new ViewNutritionController(inputBoundary, viewModel,
+                        new SwingNutritionTaskRunner());
 
         final ViewNutritionView view = new ViewNutritionView(viewModel);
         view.setViewNutritionController(controller);
 
         final JFrame frame = new JFrame("WhatToEat - Nutrition Scenarios");
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        NutritionAssembly.shutDownLookupsOnClose(frame, lookupExecutor,
+                controller::cancelCurrentRequest);
         final JComboBox<PreviewScenario> scenarioSelector =
                 new JComboBox<>(PreviewScenario.values());
         final JButton openButton = new JButton("Open Nutrition Preview");
@@ -179,7 +191,7 @@ public class ViewNutritionPreview {
 
     /** Supplies deterministic preview values without calling an external API. */
     private static class PreviewNutritionDataAccess
-            implements NutritionDataAccessInterface {
+            implements NutritionDataAccessInterface, IngredientWeightLookup {
 
         private final AtomicBoolean loadingDelayPending = new AtomicBoolean();
         private final AtomicBoolean errorPending = new AtomicBoolean();

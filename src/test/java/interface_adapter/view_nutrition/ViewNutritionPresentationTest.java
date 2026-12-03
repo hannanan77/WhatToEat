@@ -21,6 +21,7 @@ import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
 import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
+import view.SwingNutritionTaskRunner;
 
 class ViewNutritionPresentationTest {
 
@@ -119,7 +120,8 @@ class ViewNutritionPresentationTest {
         };
         final ViewNutritionViewModel viewModel = new ViewNutritionViewModel();
         final ViewNutritionController controller =
-                new ViewNutritionController(inputBoundary, viewModel);
+                new ViewNutritionController(inputBoundary, viewModel,
+                        new SwingNutritionTaskRunner());
         final Recipe recipe = new Recipe("recipe-1", "Test Recipe",
                 Collections.singletonList(new Ingredient("Olive Oil", 2.0, "tbsp")),
                 Collections.singletonList("Mix the ingredients."), null, 4);
@@ -158,7 +160,8 @@ class ViewNutritionPresentationTest {
             }
         };
         final ViewNutritionController controller =
-                new ViewNutritionController(inputBoundary, viewModel);
+                new ViewNutritionController(inputBoundary, viewModel,
+                        new SwingNutritionTaskRunner());
 
         try {
             SwingUtilities.invokeAndWait(() -> controller.execute(recipe("Recipe A")));
@@ -199,7 +202,8 @@ class ViewNutritionPresentationTest {
             }
         };
         final ViewNutritionController controller =
-                new ViewNutritionController(inputBoundary, viewModel);
+                new ViewNutritionController(inputBoundary, viewModel,
+                        new SwingNutritionTaskRunner());
 
         try {
             SwingUtilities.invokeAndWait(() -> controller.execute(recipe("Recipe A")));

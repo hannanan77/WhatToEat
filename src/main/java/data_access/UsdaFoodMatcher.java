@@ -204,6 +204,16 @@ final class UsdaFoodMatcher {
         return String.join(" ", normalize(value, Set.of()));
     }
 
+    /**
+     * Normalizes measurement labels shared by USDA and local references.
+     * @param value source label
+     * @return lowercase words separated by spaces
+     */
+    static String normalizeMeasure(final String value) {
+        return value.toLowerCase(Locale.ROOT).trim()
+                .replaceAll("[^a-z0-9]+", " ").trim();
+    }
+
     private static List<String> foodWords(String value) {
         final List<String> words = normalize(value, Set.of());
         words.removeAll(SHAPE_DESCRIPTORS);
