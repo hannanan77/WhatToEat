@@ -14,7 +14,11 @@ import java.util.List;
 public class WeeklyMealPlanInteractor
         implements WeeklyMealPlanInputBoundary {
 
+    private static final String LOAD_FAILURE =
+            "Could not load the weekly meal plan. Retry loading before editing or saving.";
+
     private MealPlan mealPlan;
+    private boolean loadFailed;
     private final WeeklyMealPlanDataAccessInterface dataAccess;
     private final WeeklyMealPlanOutputBoundary presenter;
     private final RecipeChoiceReader recipeChoices;
@@ -36,7 +40,7 @@ public class WeeklyMealPlanInteractor
                                     WeeklyMealPlanDataAccessInterface dataAccess,
                                     RecipeChoiceReader recipeChoices) {
         this.recipeChoices = recipeChoices;
-        this.mealPlan = mealPlan;
+        this.mealPlan = dataAccess == null ? mealPlan : copyOf(mealPlan);
         this.dataAccess = dataAccess;
         this.presenter = presenter;
     }
@@ -48,6 +52,10 @@ public class WeeklyMealPlanInteractor
 
     @Override
     public void addEntry(WeeklyMealPlanInputData inputData) {
+        if (loadFailed) {
+            presenter.prepareLoadFailure(LOAD_FAILURE);
+            return;
+        }
         if (inputData == null || inputData.getDate() == null) {
             presenter.prepareFailView("Please enter a meal date.");
             return;
@@ -58,6 +66,7 @@ public class WeeklyMealPlanInteractor
             return;
         }
 
+        MealPlan updated = dataAccess == null ? mealPlan : copyOf(mealPlan);
         String message;
         try {
             LocalDate date = LocalDate.parse(
@@ -68,11 +77,11 @@ public class WeeklyMealPlanInteractor
                     inputData.getMealType(),
                     inputData.getRecipeId());
 
-            if (mealPlan.getEntry(date, entry.getMealType()) == null) {
-                mealPlan.addEntry(entry);
+            if (updated.getEntry(date, entry.getMealType()) == null) {
+                updated.addEntry(entry);
                 message = "Meal assignment added.";
             } else {
-                mealPlan.replaceEntry(entry);
+                updated.replaceEntry(entry);
                 message = "Meal assignment replaced.";
             }
         } catch (DateTimeParseException exception) {
@@ -87,17 +96,23 @@ public class WeeklyMealPlanInteractor
         if (dataAccess == null) {
             presentPlan(message);
         } else {
-            persistPlan(message + " Saved.", message + " Could not save. Try again.");
+            persistPlan(updated, message + " Saved.",
+                    "Could not save the meal assignment. Try again.");
         }
     }
 
     @Override
     public void clearPlan() {
-        mealPlan = new MealPlan(mealPlan.getWeekStartDate());
+        if (loadFailed) {
+            presenter.prepareLoadFailure(LOAD_FAILURE);
+            return;
+        }
+        MealPlan empty = new MealPlan(mealPlan.getWeekStartDate());
         if (dataAccess == null) {
+            mealPlan = empty;
             presentPlan("Weekly plan cleared.");
         } else {
-            persistPlan("Weekly plan cleared and saved.", "Could not save the cleared week. Try again.");
+            persistPlan(empty, "Weekly plan cleared and saved.", "Could not save the cleared week. Try again.");
         }
     }
 
@@ -108,10 +123,12 @@ public class WeeklyMealPlanInteractor
             return;
         }
         try {
-            mealPlan = dataAccess.load(mealPlan.getWeekStartDate());
+            mealPlan = copyOf(dataAccess.load(mealPlan.getWeekStartDate()));
+            loadFailed = false;
             presentPlan("");
         } catch (IOException exception) {
-            presenter.prepareFailView("Could not load the weekly meal plan.");
+            loadFailed = true;
+            presenter.prepareLoadFailure(LOAD_FAILURE);
         }
     }
 
@@ -121,16 +138,28 @@ public class WeeklyMealPlanInteractor
             presenter.prepareFailView("Meal plan storage is unavailable.");
             return;
         }
-        persistPlan("Weekly meal plan saved.", "Could not save the weekly meal plan.");
+        if (loadFailed) {
+            presenter.prepareLoadFailure(LOAD_FAILURE);
+            return;
+        }
+        persistPlan(mealPlan, "Weekly meal plan saved.", "Could not save the weekly meal plan.");
     }
 
-    private void persistPlan(String successMessage, String failureMessage) {
+    private void persistPlan(MealPlan candidate, String successMessage, String failureMessage) {
         try {
-            dataAccess.save(mealPlan);
-            presentPlan(successMessage);
+            dataAccess.save(copyOf(candidate));
         } catch (IOException exception) {
-            presentPlan(failureMessage);
+            presenter.prepareFailView(failureMessage);
+            return;
         }
+        mealPlan = candidate;
+        presentPlan(successMessage);
+    }
+
+    private static MealPlan copyOf(MealPlan plan) {
+        MealPlan copy = new MealPlan(plan.getWeekStartDate());
+        plan.getEntries().forEach(copy::addEntry);
+        return copy;
     }
 
     private void presentPlan(String message) {

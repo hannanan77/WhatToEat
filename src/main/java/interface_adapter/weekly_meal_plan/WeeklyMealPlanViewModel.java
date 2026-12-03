@@ -18,6 +18,7 @@ public class WeeklyMealPlanViewModel {
     private List<MealPlanEntry> assignments = List.of();
     private Map<String, String> recipeNames = Map.of();
     private Map<String, String> recipeImages = Map.of();
+    private boolean loadFailed;
     private String message = "";
 
     public List<String> getEntries() {
@@ -37,6 +38,15 @@ public class WeeklyMealPlanViewModel {
         return recipeImages;
     }
 
+    public boolean hasLoadFailed() {
+        return loadFailed;
+    }
+
+    void showLoadFailure(String errorMessage) {
+        loadFailed = true;
+        showError(errorMessage);
+    }
+
     public String getMessage() {
         return message;
     }
@@ -49,6 +59,7 @@ public class WeeklyMealPlanViewModel {
                             String successMessage) {
         entries = new ArrayList<>(updatedEntries);
         assignments = List.copyOf(updatedAssignments);
+        loadFailed = false;
         message = successMessage;
         support.firePropertyChange("state", null, null);
     }

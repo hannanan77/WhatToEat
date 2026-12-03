@@ -43,11 +43,21 @@ sequenceDiagram
     U->>P: Publish names and image locations
     V->>C: Confirm date, meal and recipe
     C->>U: Assign or replace
-    U->>D: Update matching slot
-    U->>S: Save plan
-    U->>P: Publish assignments and save result message
-    P-->>V: Refresh calendar
+    U->>D: Copy plan and update matching slot
+    U->>S: Save candidate plan
+    alt Save succeeds
+        U->>U: Keep candidate as the current plan
+        U->>P: Publish saved assignments
+        P-->>V: Refresh calendar
+    else Save fails
+        U->>P: Report save failure
+        P-->>V: Keep previous assignments and show retry message
+    end
 ```
+
+## Failed plan load
+
+A failed load keeps the last successfully loaded assignments in the calendar and disables assignment edits and clearing. The interactor guards all writes while the load has failed, including a direct save request. The Retry Load button runs the same load operation. A successful load restores editing, including when the week has no saved file and loads as empty.
 
 ## Week move runtime sequence
 

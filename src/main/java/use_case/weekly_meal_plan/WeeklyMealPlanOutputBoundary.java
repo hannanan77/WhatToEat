@@ -8,6 +8,10 @@ public interface WeeklyMealPlanOutputBoundary {
 
     void prepareFailView(String errorMessage);
 
+    default void prepareLoadFailure(String errorMessage) {
+        prepareFailView(errorMessage);
+    }
+
     default void presentRecipeChoices(List<RecipeChoice> choices) {
         // Assignment-only consumers do not need picker data.
     }
