@@ -1,10 +1,7 @@
 package app;
 
-import java.util.concurrent.ExecutionException;
-
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 
 import data_access.FileRecipeLibraryDataAccess;
@@ -12,6 +9,8 @@ import data_access.recipe_library.LocalRecipeImageCache;
 import data_access.recipe_library.TheMealDbGateway;
 import interface_adapter.recipe_library.BrowseSavedRecipesController;
 import interface_adapter.recipe_library.BrowseSavedRecipesPresenter;
+import interface_adapter.recipe_library.DeleteRecipeController;
+import interface_adapter.recipe_library.DeleteRecipePresenter;
 import interface_adapter.recipe_library.ImportRecipeController;
 import interface_adapter.recipe_library.ImportRecipePresenter;
 import interface_adapter.recipe_library.RecipeBrowserViewModel;
@@ -19,6 +18,7 @@ import interface_adapter.recipe_library.ResolveSelectedRecipeController;
 import interface_adapter.recipe_library.SearchOnlineRecipesController;
 import interface_adapter.recipe_library.SearchOnlineRecipesPresenter;
 import use_case.recipe_library.BrowseSavedRecipesInteractor;
+import use_case.recipe_library.DeleteRecipeInteractor;
 import use_case.recipe_library.ImportRecipeInteractor;
 import use_case.recipe_library.OnlineRecipeGateway;
 import use_case.recipe_library.RecipeImageCache;
@@ -75,28 +75,13 @@ public class Main {
         recipesPanel.setOnlineSearchAction(
                 () -> searchController.execute(recipesPanel.getSearchText()));
         recipesPanel.setShowCollectionAction(browseController::execute);
-        recipesPanel.setDeleteAction(recipeId -> new SwingWorker<Void, Void>() {
-            @Override
-            protected Void doInBackground() throws java.io.IOException {
-                library.delete(recipeId);
-                return null;
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    get();
-                    browseController.execute();
-                }
-                catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    recipesPanel.setStatusMessage("Recipe deletion was interrupted.");
-                }
-                catch (ExecutionException exception) {
-                    recipesPanel.setStatusMessage("Could not delete the recipe.");
-                }
-            }
-        }.execute());
+        final DeleteRecipeController deleteController =
+                new DeleteRecipeController(
+                        new DeleteRecipeInteractor(
+                                library,
+                                new DeleteRecipePresenter(viewModel, browseController::execute)),
+                        viewModel);
+        recipesPanel.setDeleteAction(deleteController::execute);
         recipesPanel.setImportAction(importController::execute);
         recipesPanel.setRecipeResolver(selectionController);
 

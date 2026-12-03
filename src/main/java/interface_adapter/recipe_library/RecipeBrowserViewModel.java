@@ -31,7 +31,7 @@ public class RecipeBrowserViewModel {
 
     public void setStatus(String status) {
         this.status = status;
-        support.firePropertyChange("state", null, this);
+        support.firePropertyChange("status", null, this);
     }
 
     public void setRecipes(List<RecipeDisplayData> recipes, String status) {

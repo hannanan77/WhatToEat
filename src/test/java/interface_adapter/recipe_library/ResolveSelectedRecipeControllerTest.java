@@ -104,6 +104,10 @@ class ResolveSelectedRecipeControllerTest {
                                      String attribution)
                     throws IOException, DuplicateRecipeException {
             }
+
+            @Override
+            public void delete(String recipeId) {
+            }
         };
     }
 
