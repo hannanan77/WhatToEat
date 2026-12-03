@@ -88,36 +88,18 @@ public class WeeklyMealPlanView extends JPanel {
     private final WeeklyMealPlanController controller;
     private final WeeklyMealPlanViewModel viewModel;
     private final LocalDate weekStart;
-    private final RecipeCollection collection;
-    private final RecipeCollection imageCollection;
-    private Map<String, String> imageLocations = Map.of();
     private final Map<String, Optional<BufferedImage>> photos = new HashMap<>();
     private final JPanel columns = new JPanel(new BorderLayout(UiTheme.SECTION_GAP, 0));
     private final JPanel weekColumn = new JPanel(new BorderLayout());
     private final Consumer<String> openRecipe;
-    private Map<String, String> recipes = Map.of();
-
-    @FunctionalInterface
-    public interface RecipeCollection {
-        Map<String, String> load() throws IOException;
-    }
 
     public WeeklyMealPlanView(WeeklyMealPlanController controller,
                               WeeklyMealPlanViewModel viewModel, LocalDate weekStart,
-                              RecipeCollection collection) {
-        this(controller, viewModel, weekStart, collection, null, Map::of);
-    }
-
-    public WeeklyMealPlanView(WeeklyMealPlanController controller,
-                              WeeklyMealPlanViewModel viewModel, LocalDate weekStart,
-                              RecipeCollection collection, Consumer<String> openRecipe,
-                              RecipeCollection imageCollection) {
-        this.imageCollection = imageCollection;
+                              Consumer<String> openRecipe) {
         this.openRecipe = openRecipe;
         this.controller = controller;
         this.viewModel = viewModel;
         this.weekStart = weekStart;
-        this.collection = collection;
         try {
             loadCollection();
         } catch (IOException exception) {
@@ -226,7 +208,8 @@ public class WeeklyMealPlanView extends JPanel {
         }
 
         try {
-            WeeklyMealPlanPdf.write(target, weekStart, MEALS, viewModel.getAssignments(), recipes);
+            WeeklyMealPlanPdf.write(target, weekStart, MEALS, viewModel.getAssignments(),
+                    viewModel.getRecipeNames());
             status.setText("PDF exported to " + target.getFileName());
         } catch (IOException exception) {
             JOptionPane.showMessageDialog(this, "Could not export PDF: " + exception.getMessage(),
@@ -256,13 +239,7 @@ public class WeeklyMealPlanView extends JPanel {
     }
 
     private void loadCollection() throws IOException {
-        recipes = Map.copyOf(collection.load());
-        try {
-            imageLocations = Map.copyOf(imageCollection.load());
-        }
-        catch (IOException exception) {
-            imageLocations = Map.of();
-        }
+        controller.loadRecipeChoices();
     }
 
     private void refresh() {
@@ -318,7 +295,7 @@ public class WeeklyMealPlanView extends JPanel {
         slot.setBorder(BorderFactory.createLineBorder(OUTLINE));
         boolean assigned = recipeId != null;
         if (assigned) {
-            String name = recipes.getOrDefault(recipeId, "Recipe unavailable");
+            String name = viewModel.getRecipeNames().getOrDefault(recipeId, "Recipe unavailable");
             JComponent title;
             if (openRecipe == null) {
                 title = new JLabel(name) {
@@ -339,7 +316,7 @@ public class WeeklyMealPlanView extends JPanel {
                 });
                 details.addActionListener(event -> {
                     selectDay(date);
-                    if (recipes.containsKey(recipeId)) {
+                    if (viewModel.getRecipeNames().containsKey(recipeId)) {
                         openRecipe.accept(recipeId);
                     } else {
                         JOptionPane.showMessageDialog(this,
@@ -365,7 +342,7 @@ public class WeeklyMealPlanView extends JPanel {
     }
 
     private BufferedImage recipePhoto(String recipeId) {
-        String location = imageLocations.get(recipeId);
+        String location = viewModel.getRecipeImages().get(recipeId);
         if (location == null) {
             return null;
         }
@@ -522,7 +499,7 @@ public class WeeklyMealPlanView extends JPanel {
         try {
             loadCollection();
             refresh();
-            message = recipes.isEmpty()
+            message = viewModel.getRecipeNames().isEmpty()
                     ? "Your collection is empty. Save or import a recipe first."
                     : "Choose a recipe from your collection.";
         } catch (IOException exception) {
@@ -531,8 +508,8 @@ public class WeeklyMealPlanView extends JPanel {
             return;
         }
 
-        List<String> recipeIds = new ArrayList<>(recipes.keySet());
-        recipeIds.sort(Comparator.comparing((String id) -> recipes.get(id),
+        List<String> recipeIds = new ArrayList<>(viewModel.getRecipeNames().keySet());
+        recipeIds.sort(Comparator.comparing((String id) -> viewModel.getRecipeNames().get(id),
                         String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(Comparator.naturalOrder()));
         showRecipePicker(date, meal, currentRecipeId, message, recipeIds);
@@ -572,7 +549,7 @@ public class WeeklyMealPlanView extends JPanel {
                 @Override
                 public java.awt.Component getListCellRendererComponent(JList<?> list, Object value,
                         int index, boolean selected, boolean focused) {
-                    String name = value instanceof String ? recipes.get((String) value) : "";
+                    String name = value instanceof String ? viewModel.getRecipeNames().get((String) value) : "";
                     super.getListCellRendererComponent(list, name, index, selected, focused);
                     setBackground(selected ? ACTIVE : Color.WHITE);
                     setForeground(selected ? FOREST : INK);

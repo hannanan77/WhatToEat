@@ -1,62 +1,54 @@
 package data_access;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import use_case.weekly_meal_plan.RecipeChoice;
+import use_case.weekly_meal_plan.RecipeChoiceReader;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
-/** Reads the names and image locations from the shared recipe collection. */
-public final class SavedRecipeChoices {
+/** Reads only the planner's fields so unrelated recipe details cannot break its picker. */
+public final class SavedRecipeChoices implements RecipeChoiceReader {
     private final Path collectionFile;
 
     public SavedRecipeChoices(Path collectionFile) {
         this.collectionFile = collectionFile;
     }
 
-    public Map<String, String> load() throws IOException {
-        return loadField("name");
-    }
-
-    public Map<String, String> loadImages() throws IOException {
-        return loadField("imageUrl");
-    }
-
-    private Map<String, String> loadField(String field) throws IOException {
+    @Override
+    public List<RecipeChoice> load() throws IOException {
         String contents;
         try {
             contents = Files.readString(collectionFile);
         } catch (NoSuchFileException exception) {
-            return Map.of();
+            return List.of();
         }
 
-        if (contents.isBlank()) {
-            return Map.of();
-        }
-
-        Map<String, String> choices = new LinkedHashMap<>();
+        Map<String, RecipeChoice> choices = new LinkedHashMap<>();
         try {
-            JSONArray recipes = new JSONObject(contents).getJSONArray("recipes");
-            for (int i = 0; i < recipes.length(); i++) {
-                JSONObject recipe = recipes.getJSONObject(i);
+            for (JSONObject recipe : FileRecipeLibraryDataAccess.parseRecipeObjects(contents)) {
                 String id = recipe.getString("id");
                 String name = recipe.getString("name");
                 if (id.isBlank() || name.isBlank()) {
                     throw new IOException("A saved recipe is missing its ID or name.");
                 }
-                String value = recipe.optString(field, "");
-                if (!value.isBlank()) {
-                    choices.putIfAbsent(id, value);
+                String image = recipe.optString("imageUrl", "");
+                RecipeChoice first = choices.get(id);
+                if (first == null) {
+                    choices.put(id, new RecipeChoice(id, name, image));
+                } else if (first.imageLocation.isBlank() && !image.isBlank()) {
+                    choices.put(id, new RecipeChoice(id, first.name, image));
                 }
             }
         } catch (JSONException exception) {
             throw new IOException("Saved recipes could not be read.", exception);
         }
-        return choices;
+        return List.copyOf(choices.values());
     }
 }

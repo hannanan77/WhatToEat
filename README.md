@@ -113,15 +113,18 @@ As a user, I want to assign recipes to meals throughout the week so that I can o
 ### Use Case 4 — Weekly Meal Planner
 
 **Main Success Scenario:**
-  1. The user opens the Weekly Meal Planner.
-  2. The user selects recipes for different days and meals.
-  3. The application displays the weekly meal plan.
-  4. The user saves the meal plan.
-  5. The application stores the meal plan locally.
+  1. The user opens the Weekly Meal Planner and selects a week.
+  2. The user picks a saved recipe for a meal slot. The planner displays the assignment and saves it locally.
+  3. The user can replace an assignment, clear the week, or export the calendar as a PDF.
+  4. The planner loads saved assignments when the user returns to the week after restarting.
 
 **Alternative Scenarios:**
-  - No recipe is selected for a meal.
-  - The meal plan cannot be saved.
+
+- The user can add, hide, restore, reschedule, or delete a week. Hiding retains assignments. Deleting a week asks for confirmation.
+- Moving a week keeps assignments on their relative days. A destination with an existing saved plan is rejected.
+- If a plan cannot be loaded or saved, the planner displays a message about the failure.
+
+See the [Weekly Meal Planner design](docs/weekly-meal-planner.md) for the dependency and sequence diagrams.
 
 ---
 

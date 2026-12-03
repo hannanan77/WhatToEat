@@ -17,6 +17,7 @@ public class WeeklyMealPlanInteractor
     private MealPlan mealPlan;
     private final WeeklyMealPlanDataAccessInterface dataAccess;
     private final WeeklyMealPlanOutputBoundary presenter;
+    private final RecipeChoiceReader recipeChoices;
 
     public WeeklyMealPlanInteractor(
             MealPlan mealPlan,
@@ -28,9 +29,21 @@ public class WeeklyMealPlanInteractor
             MealPlan mealPlan,
             WeeklyMealPlanOutputBoundary presenter,
             WeeklyMealPlanDataAccessInterface dataAccess) {
+        this(mealPlan, presenter, dataAccess, List::of);
+    }
+
+    public WeeklyMealPlanInteractor(MealPlan mealPlan, WeeklyMealPlanOutputBoundary presenter,
+                                    WeeklyMealPlanDataAccessInterface dataAccess,
+                                    RecipeChoiceReader recipeChoices) {
+        this.recipeChoices = recipeChoices;
         this.mealPlan = mealPlan;
         this.dataAccess = dataAccess;
         this.presenter = presenter;
+    }
+
+    @Override
+    public void loadRecipeChoices() throws IOException {
+        presenter.presentRecipeChoices(recipeChoices.load());
     }
 
     @Override

@@ -2,6 +2,7 @@ package data_access;
 
 import entity.MealPlan;
 import entity.MealPlanEntry;
+import use_case.manage_weeks.WeekPlanStore;
 import use_case.weekly_meal_plan.WeeklyMealPlanDataAccessInterface;
 
 import java.io.IOException;
@@ -20,7 +21,7 @@ import java.util.Properties;
 import java.util.stream.Stream;
 
 /** Persists a separate plan for each week in a local directory. */
-public class FileWeeklyMealPlanDataAccess implements WeeklyMealPlanDataAccessInterface {
+public class FileWeeklyMealPlanDataAccess implements WeeklyMealPlanDataAccessInterface, WeekPlanStore {
     private final Path directory;
 
     public FileWeeklyMealPlanDataAccess(Path directory) {
@@ -78,6 +79,7 @@ public class FileWeeklyMealPlanDataAccess implements WeeklyMealPlanDataAccessInt
         }
     }
 
+    @Override
     public List<LocalDate> savedWeeks() throws IOException {
         List<LocalDate> weeks = new ArrayList<>();
         try (Stream<Path> files = Files.list(directory)) {
@@ -100,22 +102,17 @@ public class FileWeeklyMealPlanDataAccess implements WeeklyMealPlanDataAccessInt
         return weeks;
     }
 
-    public void moveWeek(LocalDate source, LocalDate destination) throws IOException {
-        if (source.equals(destination)) {
-            return;
-        }
+    @Override
+    public void checkMoveDestination(LocalDate destination) throws IOException {
         Path target = planFile(destination);
         if (Files.exists(target)) {
             throw new FileAlreadyExistsException(target.toString());
         }
+    }
 
-        MealPlan original = load(source);
-        MealPlan moved = new MealPlan(destination);
-        for (MealPlanEntry entry : original.getEntries()) {
-            long day = java.time.temporal.ChronoUnit.DAYS.between(source, entry.getDate());
-            moved.addEntry(new MealPlanEntry(destination.plusDays(day),
-                    entry.getMealType(), entry.getRecipeId()));
-        }
+    @Override
+    public void moveWeek(LocalDate source, MealPlan moved) throws IOException {
+        LocalDate destination = moved.getWeekStartDate();
         write(moved, false);
         try {
             delete(source);
@@ -129,6 +126,7 @@ public class FileWeeklyMealPlanDataAccess implements WeeklyMealPlanDataAccessInt
         }
     }
 
+    @Override
     public void delete(LocalDate weekStart) throws IOException {
         Files.deleteIfExists(planFile(weekStart));
     }
