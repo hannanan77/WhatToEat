@@ -25,8 +25,14 @@ public class DeleteRecipePresenter implements DeleteRecipeOutputBoundary {
 
     @Override
     public void prepareFailView(String errorMessage) {
-        runOnSwingThread(() -> refreshCollection.accept(
-                () -> viewModel.setStatus(errorMessage)));
+        runOnSwingThread(() -> {
+            restoreDisplayedRecipes(errorMessage);
+            refreshCollection.accept(() -> viewModel.setStatus(errorMessage));
+        });
+    }
+
+    private void restoreDisplayedRecipes(String errorMessage) {
+        viewModel.setRecipes(viewModel.getRecipes(), errorMessage);
     }
 
     private void runOnSwingThread(Runnable update) {

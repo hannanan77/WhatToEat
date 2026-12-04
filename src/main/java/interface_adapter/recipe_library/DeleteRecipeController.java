@@ -37,14 +37,17 @@ public class DeleteRecipeController {
                 }
                 catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
-                    refreshCollection.accept(
-                            () -> viewModel.setStatus("Recipe deletion was interrupted."));
+                    restoreThenRefresh("Recipe deletion was interrupted.");
                 }
                 catch (ExecutionException exception) {
-                    refreshCollection.accept(
-                            () -> viewModel.setStatus("Could not delete the recipe."));
+                    restoreThenRefresh("Could not delete the recipe.");
                 }
             }
         }.execute();
+    }
+
+    private void restoreThenRefresh(String errorMessage) {
+        viewModel.setRecipes(viewModel.getRecipes(), errorMessage);
+        refreshCollection.accept(() -> viewModel.setStatus(errorMessage));
     }
 }

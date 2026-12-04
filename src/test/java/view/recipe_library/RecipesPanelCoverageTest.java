@@ -70,6 +70,11 @@ class RecipesPanelCoverageTest {
 
             assertEquals("Could not delete the recipe.", label(panel, "recipes-status").getText());
             assertNull(find(panel, "recipe-card-oats"));
+
+            viewModel.setRecipes(List.of(recipe("oats", "Morning oats", "Breakfast", 1, null,
+                    List.of(), List.of())), "Could not delete the recipe.");
+            assertEquals("Could not delete the recipe.", label(panel, "recipes-status").getText());
+            assertNotNull(find(panel, "recipe-card-oats"));
         });
     }
 
