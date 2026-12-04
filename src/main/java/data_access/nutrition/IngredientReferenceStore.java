@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -14,7 +14,8 @@ import java.util.Set;
 import entity.Ingredient;
 import use_case.view_nutrition.IngredientNutritionData;
 
-import static data_access.UsdaFoodMatcher.normalizeMeasure;
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
+import static data_access.nutrition.FoodTextNormalizer.normalizeMeasure;
 
 /** Reads and queries the immutable local nutrition and weight references. */
 final class IngredientReferenceStore {
@@ -96,7 +97,7 @@ final class IngredientReferenceStore {
                 references.get(normalizeMeasure(foodName));
         return exact == null
                 ? references.getOrDefault(
-                UsdaFoodMatcher.identityKey(foodName), Map.of())
+                identityKey(foodName), Map.of())
                 : exact;
     }
 

@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.io.IOException;
 import java.net.URI;
@@ -13,8 +13,11 @@ import java.util.List;
 import entity.Ingredient;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import use_case.view_nutrition.NutritionAccessException;
 
+import static java.net.HttpURLConnection.HTTP_FORBIDDEN;
 import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_UNAUTHORIZED;
 
 /** Builds USDA requests and sends them through the configured transport. */
 final class UsdaHttpClient {
@@ -135,9 +138,13 @@ final class UsdaHttpClient {
         try {
             final HttpResponse<String> response = HTTP_CLIENT.send(request,
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() != HTTP_OK) {
+            final int status = response.statusCode();
+            if (status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN) {
+                throw new NutritionAccessException();
+            }
+            if (status != HTTP_OK) {
                 throw new IOException("USDA FoodData Central returned status "
-                        + response.statusCode() + ".");
+                        + status + ".");
             }
             return response.body();
         } catch (InterruptedException exception) {

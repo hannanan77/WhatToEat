@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import entity.Ingredient;
 import entity.Recipe;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
@@ -340,7 +342,7 @@ class ViewNutritionInteractorTest {
     }
 
     @Test
-    void testLookupFailureCancelsUnfinishedLookupsWithoutWaitingForThem() throws Exception {
+    void testLookupFailurePreservesAHealthySiblingThatFinishesLater() throws Exception {
         FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess() {
             @Override
             public Optional<IngredientNutritionData> findNutrition(String name) {
@@ -350,6 +352,7 @@ class ViewNutritionInteractorTest {
                 return super.findNutrition(name);
             }
         };
+        dataAccess.addNutrition("waiting", nutrition(100.0, 10.0, 20.0, 5.0));
         LinkedBlockingQueue<Runnable> queued = new LinkedBlockingQueue<>();
         CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
         ViewNutritionInteractor interactor = createInteractor(
@@ -361,11 +364,20 @@ class ViewNutritionInteractorTest {
                     ingredient("broken", 100.0, "g")), 1))));
             Runnable unfinished = takeLookup(queued);
             takeLookup(queued).run();
-            request.get(2, TimeUnit.SECONDS);
-            assertNull(outputBoundary.outputData);
-            assertEquals("Nutrition information could not be retrieved.", outputBoundary.errorMessage);
             unfinished.run();
-            assertEquals(0, dataAccess.findCalls.get());
+            request.get(2, TimeUnit.SECONDS);
+
+            assertNull(outputBoundary.errorMessage);
+            ViewNutritionOutputData result = outputBoundary.outputData;
+            assertFalse(result.isTotalComplete());
+            assertNutrition(result.getTotalNutrition(), 100.0, 10.0, 20.0, 5.0);
+            assertEquals(DataStatus.AVAILABLE,
+                    result.getIngredientBreakdown().get(0).getStatus());
+            IngredientBreakdown failed = result.getIngredientBreakdown().get(1);
+            assertEquals(DataStatus.NOT_AVAILABLE, failed.getStatus());
+            assertEquals("Nutrition lookup failed.", failed.getTemporaryIssue());
+            assertUnavailable(failed.getContribution());
+            assertEquals(1, dataAccess.findCalls.get());
         }
         finally {
             caller.shutdownNow();
@@ -439,6 +451,53 @@ class ViewNutritionInteractorTest {
                         / Ingredient.millilitresPerUnit("tsp"),
                 output.getTotalNutrition().getCaloriesKcal(), TOLERANCE);
         assertFalse(output.isTotalComplete());
+    }
+
+    @Test
+    void testDeadlinePreservesAlreadyCompletedNutrition() {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("rice", nutrition(100.0, 10.0, 20.0, 5.0));
+        List<Runnable> queued = new ArrayList<>();
+        AtomicInteger submissions = new AtomicInteger();
+        CapturingOutputBoundary outputBoundary = new CapturingOutputBoundary();
+        ViewNutritionInteractor interactor = createInteractor(dataAccess, outputBoundary, task -> {
+            if (submissions.getAndIncrement() == 0) {
+                task.run();
+            }
+            else {
+                queued.add(task);
+            }
+        }, Duration.ZERO);
+
+        interactor.execute(new ViewNutritionInputData(77L, recipe(List.of(
+                ingredient("rice", 150.0, "g"), ingredient("beans", 100.0, "g")), 2)));
+
+        assertNull(outputBoundary.errorMessage);
+        ViewNutritionOutputData result = outputBoundary.outputData;
+        assertFalse(result.isTotalComplete());
+        assertNutrition(result.getTotalNutrition(), 150.0, 15.0, 30.0, 7.5);
+        assertNutrition(result.getPerServingNutrition(), 75.0, 7.5, 15.0, 3.75);
+        IngredientBreakdown timedOut = result.getIngredientBreakdown().get(1);
+        assertEquals("Nutrition lookup timed out.", timedOut.getTemporaryIssue());
+        assertUnavailable(timedOut.getContribution());
+        queued.get(0).run();
+        assertEquals(1, dataAccess.findCalls.get());
+    }
+
+    @Test
+    void testPortionFailureKeepsValidReferenceWeightAndMarksTheLimitation() {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("milk", nutrition(100.0, 10.0, 20.0, 5.0)
+                .withPortionLookupFailure());
+        dataAccess.addEstimatedWeight("milk", 240.0);
+        ViewNutritionOutputData result = execute(recipe(List.of(
+                ingredient("milk", 1.0, "cup")), 2), dataAccess);
+
+        IngredientBreakdown row = result.getIngredientBreakdown().get(0);
+        assertEquals(DataStatus.AVAILABLE, row.getStatus());
+        assertEquals("Some portion details could not be loaded.", row.getTemporaryIssue());
+        assertTrue(result.isTotalComplete());
+        assertNutrition(result.getTotalNutrition(), 240.0, 24.0, 48.0, 12.0);
     }
 
     @Test
@@ -663,6 +722,40 @@ class ViewNutritionInteractorTest {
     }
 
     @Test
+    void seasoningRequestsTeaspoonPortionWhileMeasuredFoodUsesOrdinaryLookup() {
+        final AtomicReference<Set<String>> seasoningPortions = new AtomicReference<>();
+        final NutritionDataAccessInterface dataAccess = new NutritionDataAccessInterface() {
+            @Override
+            public Optional<IngredientNutritionData> findNutrition(String name) {
+                assertEquals("Rice", name);
+                return Optional.of(nutrition(100.0, 10.0, 20.0, 5.0));
+            }
+
+            @Override
+            public Optional<IngredientNutritionData> findSeasoningWithPortions(
+                    String name, Set<String> requestedUnits) {
+                assertEquals("Salt", name);
+                seasoningPortions.set(Set.copyOf(requestedUnits));
+                return Optional.of(new IngredientNutritionData(
+                        0.0, 0.0, 0.0, 0.0, false, null, Map.of("tsp", 6.0), true));
+            }
+        };
+        final Recipe recipe = recipe(List.of(ingredient("Rice", 100.0, "g"),
+                ingredient("Salt", null, "to taste")), 2);
+        final CapturingOutputBoundary presenter = new CapturingOutputBoundary();
+        createInteractor(dataAccess, presenter, Runnable::run, LOOKUP_TIMEOUT)
+                .execute(new ViewNutritionInputData(recipe));
+
+        assertEquals(Set.of("tsp"), seasoningPortions.get());
+        final ViewNutritionOutputData output = presenter.outputData;
+        assertNotNull(output);
+        assertNutrition(output.getTotalNutrition(), 100.0, 10.0, 20.0, 5.0);
+        assertEquals(DataStatus.AVAILABLE, output.getIngredientBreakdown().get(0).getStatus());
+        assertEquals(DataStatus.ESTIMATED, output.getIngredientBreakdown().get(1).getStatus());
+        assertTrue(output.isTotalComplete());
+    }
+
+    @Test
     void testPackagingUnitsRemainUnavailableWithoutInventedWeights() {
         FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
         dataAccess.addNutrition("Tomatoes",
@@ -741,7 +834,7 @@ class ViewNutritionInteractorTest {
 
         IngredientBreakdown row = output.getIngredientBreakdown().get(0);
         assertEquals(DataStatus.NOT_AVAILABLE, row.getStatus());
-        assertEquals("salt has an unknown quantity.", row.getNote());
+        assertEquals("No documented weight is available for salt.", row.getNote());
         assertEquals(1, dataAccess.findCalls.get());
     }
 
@@ -846,7 +939,7 @@ class ViewNutritionInteractorTest {
     }
 
     @Test
-    void testUnsupportedUnitWithoutWeightEstimate() {
+    void testKnownVolumeWithoutDocumentedWeight() {
         FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
         dataAccess.addNutrition("flour", nutrition(100.0, 10.0, 20.0, 5.0));
         Recipe recipe = recipe(List.of(ingredient("flour", 1.0, "cup")), 2);
@@ -856,7 +949,7 @@ class ViewNutritionInteractorTest {
 
         assertEquals(DataStatus.NOT_AVAILABLE, breakdown.getStatus());
         assertUnavailable(breakdown.getContribution());
-        assertTrue(breakdown.getNote().contains("unsupported weight unit"));
+        assertEquals("No documented weight is available for flour.", breakdown.getNote());
     }
 
     @Test
@@ -895,6 +988,18 @@ class ViewNutritionInteractorTest {
     }
 
     @Test
+    void testUnsupportedMeasurementKeepsItsOwnExplanation() {
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        Recipe recipe = recipe(List.of(ingredient("flour", 1.0, "cartload")), 2);
+        IngredientBreakdown row = execute(recipe, dataAccess).getIngredientBreakdown().get(0);
+
+        assertEquals(DataStatus.NOT_AVAILABLE, row.getStatus());
+        assertEquals("flour uses an unsupported weight unit.", row.getNote());
+        assertNull(row.getTemporaryIssue());
+        assertEquals(0, dataAccess.findCalls.get());
+    }
+
+    @Test
     void testMissingNutritionData() {
         FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
         Recipe recipe = recipe(List.of(ingredient("saffron", 10.0, "g")), 2);
@@ -904,7 +1009,8 @@ class ViewNutritionInteractorTest {
 
         assertEquals(DataStatus.NOT_AVAILABLE, breakdown.getStatus());
         assertUnavailable(breakdown.getContribution());
-        assertTrue(breakdown.getNote().contains("Nutrition data is unavailable"));
+        assertEquals("No matching food was found for saffron.", breakdown.getNote());
+        assertNull(breakdown.getTemporaryIssue());
     }
 
     @Test
@@ -943,6 +1049,31 @@ class ViewNutritionInteractorTest {
         assertFalse(output.isTotalComplete());
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3})
+    void testEachMissingNutrientRemainsAbsentFromRecipeAndServingTotals(int missing) {
+        Double[] values = {100.0, 10.0, 20.0, 5.0};
+        values[missing] = null;
+        FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("peas", new IngredientNutritionData(
+                values[0], values[1], values[2], values[3], false, null));
+        ViewNutritionOutputData result = execute(recipe(List.of(
+                ingredient("peas", 200.0, "g")), 2), dataAccess);
+
+        NutritionValues total = result.getTotalNutrition();
+        NutritionValues perServing = result.getPerServingNutrition();
+        Double[] totals = {total.getCaloriesKcal(), total.getProteinG(),
+                total.getCarbohydratesG(), total.getFatG()};
+        Double[] perServingValues = {perServing.getCaloriesKcal(), perServing.getProteinG(),
+                perServing.getCarbohydratesG(), perServing.getFatG()};
+        for (int index = 0; index < values.length; index++) {
+            assertEquals(values[index], perServingValues[index]);
+            assertEquals(index == missing ? null : values[index] * 2.0, totals[index]);
+        }
+        assertFalse(result.isTotalComplete());
+        assertNull(result.getIngredientBreakdown().get(0).getTemporaryIssue());
+    }
+
     @Test
     void testPartiallyAvailableNutritionIsIncomplete() {
         FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
@@ -959,6 +1090,25 @@ class ViewNutritionInteractorTest {
         assertTrue(output.getTotalNutrition().hasAnyValue());
         assertTrue(output.getNotes().contains(
                 "Totals include only available ingredient nutrition and are incomplete."));
+    }
+
+    @Test
+    void estimateSourceWithoutAnyNutrientsDoesNotMarkTheRecipeEstimated() {
+        final FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("peas", new IngredientNutritionData(
+                null, null, null, null, true, "Estimated source"));
+
+        final ViewNutritionOutputData output = execute(
+                recipe(List.of(ingredient("peas", 100.0, "g")), 2), dataAccess);
+        final IngredientBreakdown row = output.getIngredientBreakdown().get(0);
+
+        assertTrue(row.isEstimatedNutritionData());
+        assertEquals(DataStatus.NOT_AVAILABLE, row.getStatus());
+        assertUnavailable(row.getContribution());
+        assertUnavailable(output.getTotalNutrition());
+        assertFalse(output.containsEstimates());
+        assertFalse(output.isTotalComplete());
+        assertFalse(output.isPerServingAvailable());
     }
 
     @Test
@@ -1120,7 +1270,8 @@ class ViewNutritionInteractorTest {
         }
 
         @Override
-        public Optional<Double> estimateWeightInGrams(Ingredient ingredient) {
+        public Optional<Double> estimateWeightInGrams(
+                Ingredient ingredient, Optional<String> selectedFoodIdentity) {
             lastEstimatedUnit = ingredient.getUnit();
             return Optional.ofNullable(estimatedWeightByName.get(ingredient.getName()));
         }

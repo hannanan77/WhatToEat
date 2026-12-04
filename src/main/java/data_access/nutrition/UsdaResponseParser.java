@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -11,10 +11,12 @@ import java.util.regex.Pattern;
 
 import entity.Ingredient;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import use_case.view_nutrition.IngredientNutritionData;
 
-import static data_access.UsdaFoodMatcher.normalizeMeasure;
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
+import static data_access.nutrition.FoodTextNormalizer.normalizeMeasure;
 
 /** Maps USDA JSON to match candidates, nutrients and portion weights. */
 final class UsdaResponseParser {
@@ -54,7 +56,17 @@ final class UsdaResponseParser {
     }
 
     Map<String, Double> detailPortions(final String response) {
-        return extractPortionWeights(new JSONObject(response));
+        final JSONObject food = new JSONObject(response);
+        requireArrayIfPresent(food, "foodMeasures");
+        requireArrayIfPresent(food, "foodPortions");
+        return extractPortionWeights(food);
+    }
+
+    private void requireArrayIfPresent(
+            final JSONObject food, final String field) {
+        if (!food.isNull(field) && food.optJSONArray(field) == null) {
+            throw new JSONException("Invalid USDA portion field: " + field);
+        }
     }
 
     UsdaFoodMatcher.Candidate toCandidate(final JSONObject food) {
@@ -282,12 +294,12 @@ final class UsdaResponseParser {
         final String portionFood = portionLabel.replaceFirst(
                 "^(regular|standard|whole|small|medium|large) ", "");
         if (WHOLE_PORTION_LABELS.contains(
-                UsdaFoodMatcher.identityKey(portionFood))
-                || (!foodName.isEmpty() && UsdaFoodMatcher.identityKey(foodName)
-                .equals(UsdaFoodMatcher.identityKey(
+                identityKey(portionFood))
+                || (!foodName.isEmpty() && identityKey(foodName)
+                .equals(identityKey(
                         portionFood.replaceFirst(" unpeeled$", ""))))
                 || (portionLabel.isEmpty() && WHOLE_PORTION_LABELS.contains(
-                UsdaFoodMatcher.identityKey(structuredUnit)))) {
+                identityKey(structuredUnit)))) {
             final int priority = portionLabel.matches(
                     "^(regular|standard|medium)( |$).*") ? 0
                     : portionLabel.matches("^(small|large)( |$).*") ? 2 : 1;

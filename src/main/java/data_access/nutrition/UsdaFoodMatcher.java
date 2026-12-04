@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,7 +14,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import entity.Ingredient;
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
+import static data_access.nutrition.FoodTextNormalizer.identityWords;
 
 /**
  * Ranks USDA descriptions with BM25 while preserving food identity and preparation.
@@ -168,7 +169,8 @@ final class UsdaFoodMatcher {
             if (entry.getValue() && COMPOUND_FOOD_WORDS.contains(entry.getKey())) {
                 continue;
             }
-            final List<String> searchWords = normalize(entry.getKey(), Set.of());
+            final List<String> searchWords =
+                    identityWords(entry.getKey(), Set.of());
             if (!preparation.isEmpty()) {
                 // An uncooked equivalent may use USDA's "raw" wording for a dry ingredient.
                 final boolean dryEquivalent = entry.getValue() && preparation.equals(Set.of("dry"))
@@ -200,22 +202,8 @@ final class UsdaFoodMatcher {
         return bounded;
     }
 
-    static String identityKey(String value) {
-        return String.join(" ", normalize(value, Set.of()));
-    }
-
-    /**
-     * Normalizes measurement labels shared by USDA and local references.
-     * @param value source label
-     * @return lowercase words separated by spaces
-     */
-    static String normalizeMeasure(final String value) {
-        return value.toLowerCase(Locale.ROOT).trim()
-                .replaceAll("[^a-z0-9]+", " ").trim();
-    }
-
     private static List<String> foodWords(String value) {
-        final List<String> words = normalize(value, Set.of());
+        final List<String> words = identityWords(value, Set.of());
         words.removeAll(SHAPE_DESCRIPTORS);
         return words;
     }
@@ -515,60 +503,7 @@ final class UsdaFoodMatcher {
     }
 
     private static List<String> normalize(String value) {
-        return normalize(value, IGNORED_WORDS);
-    }
-
-    private static List<String> normalize(String value, Set<String> ignoredWords) {
-        final List<String> words = new ArrayList<>();
-        if (value == null || value.isBlank()) {
-            return words;
-        }
-        final String normalized = Ingredient.foodNameKey(value)
-                .replaceAll("[^a-z0-9]+", " ").trim();
-        if (normalized.isEmpty()) {
-            return words;
-        }
-        for (String word : normalized.split("\\s+")) {
-            final String canonical = canonicalWord(word);
-            if (!canonical.isEmpty() && !ignoredWords.contains(canonical)) {
-                words.add(canonical);
-            }
-        }
-        return words;
-    }
-
-    private static String canonicalWord(String word) {
-        if ("minced".equals(word)) {
-            return "ground";
-        }
-        if ("species".equals(word)) {
-            return word;
-        }
-        if ("powdered".equals(word)) {
-            return "powder";
-        }
-        if ("dehydrated".equals(word)) {
-            return "dried";
-        }
-        if ("uncooked".equals(word)) {
-            return "raw";
-        }
-        if ("leaves".equals(word)) {
-            return "leaf";
-        }
-        if ("flakes".equals(word) || "flaked".equals(word)) {
-            return "flake";
-        }
-        if (word.length() > 4 && word.endsWith("ies")) {
-            return word.substring(0, word.length() - 3) + "y";
-        }
-        if (word.length() > 4 && word.endsWith("oes")) {
-            return word.substring(0, word.length() - 2);
-        }
-        if (word.length() > 3 && word.endsWith("s") && !word.endsWith("ss")) {
-            return word.substring(0, word.length() - 1);
-        }
-        return word;
+        return identityWords(value, IGNORED_WORDS);
     }
 
     /** One selected candidate and its BM25 score. */

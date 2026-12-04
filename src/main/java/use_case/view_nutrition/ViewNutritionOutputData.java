@@ -75,6 +75,8 @@ public class ViewNutritionOutputData {
         private final boolean estimatedWeight;
         private final boolean estimatedNutritionData;
         private final String note;
+        /** A temporary lookup issue that can be retried. */
+        private final String temporaryIssue;
 
         public IngredientBreakdown(String ingredientName, Double quantity, String unit,
                                    NutritionValues contribution, DataStatus status,
@@ -88,6 +90,32 @@ public class ViewNutritionOutputData {
             this.estimatedWeight = estimatedWeight;
             this.estimatedNutritionData = estimatedNutritionData;
             this.note = note;
+            this.temporaryIssue = null;
+        }
+
+        private IngredientBreakdown(
+                final IngredientBreakdown source, final String issue) {
+            this.ingredientName = source.ingredientName;
+            this.quantity = source.quantity;
+            this.unit = source.unit;
+            this.contribution = source.contribution;
+            this.status = source.status;
+            this.estimatedWeight = source.estimatedWeight;
+            this.estimatedNutritionData = source.estimatedNutritionData;
+            this.note = source.note;
+            this.temporaryIssue = issue;
+        }
+
+        final IngredientBreakdown withTemporaryIssue(final String issue) {
+            return new IngredientBreakdown(this, issue);
+        }
+
+        /**
+         * Returns a user-facing message for a failed or timed-out lookup.
+         * @return the retryable issue, or null if none occurred
+         */
+        public String getTemporaryIssue() {
+            return temporaryIssue;
         }
 
         public String getIngredientName() {

@@ -1,4 +1,4 @@
-package view;
+package view.nutrition;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
@@ -44,6 +44,8 @@ import javax.swing.table.JTableHeader;
 import entity.Recipe;
 import interface_adapter.view_nutrition.ViewNutritionController;
 import interface_adapter.view_nutrition.ViewNutritionViewModel;
+import interface_adapter.view_nutrition.ViewNutritionViewModel.DisplayState;
+import view.UiTheme;
 import view.components.RoundedBorder;
 import view.components.ThemeButton;
 import view.components.UiComponents;
@@ -199,9 +201,9 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
     }
 
     /** Invalidates a nutrition request that may still be running. */
-    void cancelNutritionRequest() {
+    void closeNutritionRequest() {
         if (controller != null) {
-            controller.cancelCurrentRequest();
+            controller.closeDialog();
         }
     }
 
@@ -478,51 +480,65 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
     }
 
     private void applyViewModelState() {
-        if (viewModel.isLoading()) {
+        final DisplayState state = viewModel.snapshot();
+        if (state.isLoading()) {
             setCalculationNote(null);
-            recipeNameLabel.setText(viewModel.getRecipeName());
-            servingsLabel.setText(viewModel.getServings());
-            updateValueLabels(totalValueLabels, viewModel.getTotalValues());
-            updateValueLabels(perServingValueLabels, viewModel.getPerServingValues());
+            recipeNameLabel.setText(state.getRecipeName());
+            servingsLabel.setText(state.getServings());
+            updateValueLabels(totalValueLabels, state.getTotalValues());
+            updateValueLabels(perServingValueLabels,
+                    state.getPerServingValues());
             clearIngredientRows();
             showLoadingState();
             return;
         }
 
-        if (viewModel.isError()) {
+        if (state.isError()) {
             setCalculationNote(null);
             clearNutritionValues();
             showBanner(BannerType.ERROR, "Nutrition could not be loaded",
-                    viewModel.getStatusMessage());
+                    state.getStatusMessage());
             return;
         }
 
-        recipeNameLabel.setText(viewModel.getRecipeName());
-        servingsLabel.setText(viewModel.getServings());
-        updateValueLabels(totalValueLabels, viewModel.getTotalValues());
-        updateValueLabels(perServingValueLabels, viewModel.getPerServingValues());
-        updateIngredientRows(viewModel.getIngredientRows());
-        updateCalculationNote();
+        recipeNameLabel.setText(state.getRecipeName());
+        servingsLabel.setText(state.getServings());
+        updateValueLabels(totalValueLabels, state.getTotalValues());
+        updateValueLabels(perServingValueLabels, state.getPerServingValues());
+        updateIngredientRows(state.getIngredientRows());
+        updateCalculationNote(state);
 
-        if (!viewModel.isDataAvailable()) {
-            showBanner(BannerType.WARNING, "Nutrition unavailable",
-                    UNAVAILABLE_MESSAGE);
+        final String retryMessage = state.getRetryLookupMessage();
+        if (!state.isDataAvailable()) {
+            showWarning("Nutrition unavailable", UNAVAILABLE_MESSAGE,
+                    retryMessage);
         }
-        else if (!viewModel.isTotalComplete()) {
-            final boolean containsEstimates = viewModel.containsEstimates();
-            showBanner(BannerType.WARNING,
-                    containsEstimates
-                            ? "Partial Nutritional Estimate" : "Partial Nutrition Data",
-                    containsEstimates
-                            ? PARTIAL_ESTIMATE_MESSAGE : PARTIAL_AVAILABLE_MESSAGE);
+        else if (!state.isTotalComplete()) {
+            final boolean containsEstimates = state.containsEstimates();
+            showWarning(containsEstimates
+                            ? "Partial Nutritional Estimate"
+                            : "Partial Nutrition Data",
+                    containsEstimates ? PARTIAL_ESTIMATE_MESSAGE
+                            : PARTIAL_AVAILABLE_MESSAGE,
+                    retryMessage);
         }
-        else if (viewModel.containsEstimates()) {
-            showBanner(BannerType.WARNING, "Estimated Nutrition",
-                    ESTIMATE_MESSAGE);
-        }
-        else {
+        else if (state.containsEstimates()) {
+            showWarning("Estimated Nutrition", ESTIMATE_MESSAGE,
+                    retryMessage);
+        } else if (state.hasRetryableLookup()) {
+            showBanner(BannerType.WARNING, "Some portion details unavailable",
+                    retryMessage, true);
+        } else {
             hideStatusBanner();
         }
+    }
+
+    private void showWarning(final String title, final String message,
+                             final String retryMessage) {
+        final boolean retryable = retryMessage != null;
+        final String feedback = retryable
+                ? message + " " + retryMessage : message;
+        showBanner(BannerType.WARNING, title, feedback, retryable);
     }
 
     private void showLoadingState() {
@@ -531,13 +547,19 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
     }
 
     private void showBanner(BannerType type, String title, String message) {
+        showBanner(type, title, message, false);
+    }
+
+    private void showBanner(final BannerType type, final String title,
+                            final String message, final boolean retryable) {
         statusPanel.setVisible(true);
         statusGap.setVisible(true);
         statusTitleLabel.setText(title);
         statusArea.setText(message == null ? "" : message);
         statusArea.setCaretPosition(0);
         loadingIndicator.setVisible(type == BannerType.LOADING);
-        retryButton.setVisible(type == BannerType.ERROR);
+        retryButton.setVisible(type == BannerType.ERROR
+                || (type == BannerType.WARNING && retryable));
 
         Color background = UiTheme.MINT;
         Color foreground = UiTheme.SECONDARY;
@@ -673,15 +695,15 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         ingredientCountLabel.setText(count + (count == 1 ? " ingredient" : " ingredients"));
     }
 
-    private void updateCalculationNote() {
+    private void updateCalculationNote(final DisplayState state) {
         final String message;
-        if (viewModel.containsEstimates() && !viewModel.isTotalComplete()) {
+        if (state.containsEstimates() && !state.isTotalComplete()) {
             message = "Includes estimated and unavailable nutrition values.";
         }
-        else if (viewModel.containsEstimates()) {
+        else if (state.containsEstimates()) {
             message = "Some nutrition values are estimated.";
         }
-        else if (!viewModel.isTotalComplete()) {
+        else if (!state.isTotalComplete()) {
             message = "Some nutrition values are unavailable.";
         }
         else {

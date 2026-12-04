@@ -1,4 +1,4 @@
-package app;
+package app.nutrition;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -29,9 +29,9 @@ import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInteractor;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
-import view.SwingNutritionTaskRunner;
-import view.ViewNutritionDialog;
-import view.ViewNutritionView;
+import view.nutrition.SwingNutritionTaskRunner;
+import view.nutrition.ViewNutritionDialog;
+import view.nutrition.ViewNutritionView;
 
 /**
  * Standalone launcher for previewing deterministic Nutrition UI states.
@@ -234,7 +234,9 @@ public class ViewNutritionPreview {
         }
 
         @Override
-        public Optional<Double> estimateWeightInGrams(Ingredient ingredient) {
+        public Optional<Double> estimateWeightInGrams(
+                final Ingredient ingredient,
+                final Optional<String> selectedFoodIdentity) {
             if (selectedScenario == PreviewScenario.ESTIMATED_ONLY
                     && "Estimated Onion".equals(ingredient.getName())) {
                 return Optional.of(110.0);

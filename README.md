@@ -218,6 +218,8 @@ TheMealDB will be used to search for recipes and retrieve recipe information, in
 
 USDA FoodData Central will provide nutritional data for ingredients. The application will calculate estimated calories, protein, carbohydrates, and fat based on ingredient quantities.
 
+The desktop app and `app.nutrition.LiveNutritionPreview` use the shared USDA proxy by default. No personal USDA API key is required. Set `USDA_PROXY_URL` only to use a different compatible proxy. `app.nutrition.ViewNutritionPreview` uses offline sample data.
+
 For ingredients without explicit weight measurements, documented reference weights may be used. Estimated values will be labeled accordingly.
 
 ---

@@ -1,4 +1,4 @@
-package view;
+package view.nutrition;
 
 import java.util.List;
 import java.util.concurrent.CancellationException;

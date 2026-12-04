@@ -27,7 +27,6 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -63,9 +62,6 @@ import view.components.UiComponents;
  * pass the new list here.
  */
 public class RecipesPanel extends JPanel {
-
-    /** Root pane property for the recipe currently eligible for Nutrition. */
-    public static final String NUTRITION_RECIPE_PROPERTY = "nutritionRecipe";
 
     private final JTextField searchField = new JTextField();
     private final JLabel statusLabel = new JLabel(" ");
@@ -207,6 +203,14 @@ public class RecipesPanel extends JPanel {
      */
     public void setRecipeSelectionClearedAction(Runnable action) {
         recipeSelectionClearedAction = action == null ? () -> { } : action;
+    }
+
+    /**
+     * Identifies the selected card while the full recipe is loading.
+     * @return the selected ID, or null if there is no selection
+     */
+    public String getSelectedRecipeId() {
+        return selectedId;
     }
 
     /**
@@ -510,7 +514,7 @@ public class RecipesPanel extends JPanel {
                 syncViewNutritionButton();
                 return;
             }
-            setResolvedRecipe(recipe);
+            resolvedRecipe = recipe;
             recipeSelectionAction.accept(recipe);
             syncViewNutritionButton();
         };
@@ -829,16 +833,8 @@ public class RecipesPanel extends JPanel {
     }
 
     private void clearResolvedRecipe() {
-        setResolvedRecipe(null);
+        resolvedRecipe = null;
         syncViewNutritionButton();
-    }
-
-    private void setResolvedRecipe(Recipe recipe) {
-        resolvedRecipe = recipe;
-        final JRootPane rootPane = SwingUtilities.getRootPane(this);
-        if (rootPane != null) {
-            rootPane.putClientProperty(NUTRITION_RECIPE_PROPERTY, recipe);
-        }
     }
 
     private void syncViewNutritionButton() {

@@ -110,7 +110,8 @@ public final class IngredientWeightResolver {
         }
         if (totalWeight == null) {
             totalWeight = referenceWeight(prepared.lookupName, quantity,
-                    conversionUnit).orElse(null);
+                    conversionUnit, nutrition.getSelectedFoodIdentity())
+                    .orElse(null);
         }
         final Double density = nutrition.getCategoryDensityGPerMl();
         final boolean categoryEstimate = totalWeight == null
@@ -152,10 +153,11 @@ public final class IngredientWeightResolver {
 
     private Optional<Double> referenceWeight(
             final String ingredientName, final double quantity,
-            final String unit) {
+            final String unit, final Optional<String> selectedFoodIdentity) {
         final Ingredient normalizedIngredient = new Ingredient(
                 ingredientName, quantity, unit);
-        return weightLookup.estimateWeightInGrams(normalizedIngredient)
+        return weightLookup.estimateWeightInGrams(
+                        normalizedIngredient, selectedFoodIdentity)
                 .filter(this::isValidWeight);
     }
 

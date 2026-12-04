@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
 
 /** Offline index of FoodOn food products and the project's verified USDA labels. */
 final class FoodOnVocabulary {
@@ -199,7 +201,7 @@ final class FoodOnVocabulary {
                         || "\"label (alternative)\"".equals(fields[2])) {
                     final Matcher literal = ENGLISH_LITERAL.matcher(fields[3]);
                     if (literal.matches()) {
-                        final String name = UsdaFoodMatcher.identityKey(literal.group(1));
+                        final String name = identityKey(literal.group(1));
                         if (!name.isEmpty()) {
                             namesById.computeIfAbsent(fields[0], key -> new LinkedHashSet<>()).add(name);
                             if ("\"label\"".equals(fields[2])) {

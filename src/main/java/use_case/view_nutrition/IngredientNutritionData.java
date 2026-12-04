@@ -3,6 +3,7 @@ package use_case.view_nutrition;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import entity.Ingredient;
@@ -22,6 +23,10 @@ public class IngredientNutritionData {
     private final Map<String, Double> portionWeightsG;
     private final boolean seasoning;
     private final Double categoryDensityGPerMl;
+    /** Opaque identity of the selected record in its provider. */
+    private final String selectedFoodIdentity;
+    /** Safe explanation for a failed secondary request, or null. */
+    private final String portionLookupIssue;
 
     public IngredientNutritionData(Double caloriesKcalPer100g,
                                    Double proteinGPer100g,
@@ -80,6 +85,77 @@ public class IngredientNutritionData {
         this.portionWeightsG = validatedPortionWeights(portionWeightsG);
         this.seasoning = seasoning;
         this.categoryDensityGPerMl = categoryDensityGPerMl;
+        this.selectedFoodIdentity = null;
+        this.portionLookupIssue = null;
+    }
+
+    private IngredientNutritionData(
+            final IngredientNutritionData source,
+            final Map<String, Double> portions,
+            final Double density, final String identity,
+            final String portionIssue) {
+        this.caloriesKcalPer100g = source.caloriesKcalPer100g;
+        this.proteinGPer100g = source.proteinGPer100g;
+        this.carbohydratesGPer100g = source.carbohydratesGPer100g;
+        this.fatGPer100g = source.fatGPer100g;
+        this.estimatedNutritionData = source.estimatedNutritionData;
+        this.note = source.note;
+        this.portionWeightsG = validatedPortionWeights(portions);
+        this.seasoning = source.seasoning;
+        this.categoryDensityGPerMl = density;
+        this.selectedFoodIdentity = identity;
+        this.portionLookupIssue = portionIssue;
+    }
+
+    /**
+     * Copies the nutrition values with the lookup's portions and references.
+     * @param portions documented gram weights by unit
+     * @param density documented category density, or null if absent
+     * @param identity opaque identity scoped to the provider, or null if absent
+     * @return a new nutrition result retaining the original nutrient values
+     */
+    public IngredientNutritionData withLookupDetails(
+            final Map<String, Double> portions,
+            final Double density, final String identity) {
+        return new IngredientNutritionData(this, portions, density, identity,
+                portionLookupIssue);
+    }
+
+    /**
+     * Marks a failed portion request while retaining verified information.
+     * @return a result with the same nutrition, portions and identity
+     */
+    public IngredientNutritionData withPortionLookupFailure() {
+        return withPortionLookupFailure(
+                "Some portion details could not be loaded.");
+    }
+
+    /**
+     * Marks a portion request as failed with a user-facing explanation.
+     * @param message safe explanation of the failed portion request
+     * @return the verified nutrition and portion data with the issue attached
+     */
+    public IngredientNutritionData withPortionLookupFailure(
+            final String message) {
+        return new IngredientNutritionData(this, portionWeightsG,
+                categoryDensityGPerMl, selectedFoodIdentity,
+                Objects.requireNonNull(message));
+    }
+
+    /**
+     * Provides feedback about a failed secondary portion request.
+     * @return the safe feedback, or null when portions did not fail
+     */
+    public String getPortionLookupIssue() {
+        return portionLookupIssue;
+    }
+
+    /**
+     * Indicates whether portion information could not be fully retrieved.
+     * @return true after a failed portion request
+     */
+    public boolean isPortionLookupFailed() {
+        return portionLookupIssue != null;
     }
 
     private Map<String, Double> validatedPortionWeights(
@@ -132,28 +208,51 @@ public class IngredientNutritionData {
         return note;
     }
 
-    /** Returns a food-specific household or count weight supplied by the data source. */
-    public Optional<Double> getPortionWeightG(String unit) {
+    /**
+     * Looks up the gram weight of one documented household or count portion.
+     * @param unit canonical portion unit, or null when no unit is known
+     * @return the documented weight in grams, or empty if unavailable
+     */
+    public Optional<Double> getPortionWeightG(final String unit) {
         if (unit == null) {
             return Optional.empty();
         }
         return Optional.ofNullable(portionWeightsG.get(unit));
     }
 
-    /** Retained for compatibility with existing count-based callers. */
-    public Optional<Double> getCountPortionWeightG(String unit) {
+    /**
+     * Looks up a documented count portion for existing count-based callers.
+     * @param unit canonical portion unit, or null when no unit is known
+     * @return the documented weight in grams, or empty if unavailable
+     */
+    public Optional<Double> getCountPortionWeightG(final String unit) {
         return getPortionWeightG(unit);
     }
 
+    /**
+     * Provides the documented portions attached to the matched food.
+     * @return an unmodifiable map of portion units to gram weights
+     */
     public Map<String, Double> getPortionWeightsG() {
         return portionWeightsG;
+    }
+
+    /**
+     * Returns the identity to use for record-specific weight references.
+     * @return the provider's opaque identity, or empty if none was supplied
+     */
+    public Optional<String> getSelectedFoodIdentity() {
+        return Optional.ofNullable(selectedFoodIdentity);
     }
 
     public boolean isSeasoning() {
         return seasoning;
     }
 
-    /** Returns the documented category-average density, if applicable. */
+    /**
+     * Provides the average density for the matched food's category.
+     * @return grams per millilitre, or null if no density was supplied
+     */
     public Double getCategoryDensityGPerMl() {
         return categoryDensityGPerMl;
     }
@@ -161,12 +260,16 @@ public class IngredientNutritionData {
     /**
      * Returns a count weight only when the data source supplied one
      * unambiguous discrete portion.
+     * @return its gram weight, or empty if no unique count portion exists
      */
     public Optional<Double> getUnambiguousCountPortionWeightG() {
         return getUnambiguousCountPortionUnit().map(portionWeightsG::get);
     }
 
-    /** Returns the unit paired with the unambiguous discrete portion. */
+    /**
+     * Identifies the unit when exactly one count portion is documented.
+     * @return the unit, or empty if no unique count portion exists
+     */
     public Optional<String> getUnambiguousCountPortionUnit() {
         String foundUnit = null;
         for (String unit : portionWeightsG.keySet()) {

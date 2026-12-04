@@ -1,9 +1,10 @@
-package data_access;
+package data_access.nutrition;
 
 import java.io.OutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.Set;
@@ -20,6 +21,8 @@ import entity.Ingredient;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import use_case.view_nutrition.IngredientNutritionData;
 import use_case.view_nutrition.IngredientWeightLookup;
 import use_case.view_nutrition.NutritionDataAccessInterface;
@@ -299,22 +302,87 @@ class UsdaNutritionDataAccessTest {
         assertTrue(lookup.findNutrition("Onion").isPresent());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"http", "timeout", "malformed", "invalid-shape"})
+    void testFailedPortionDetailsPreserveVerifiedDataAndCanBeRetried(String failure) {
+        String searchResponse = "{\"foods\":[{\"fdcId\":97,"
+                + "\"description\":\"Flour, raw\",\"dataType\":\"Foundation\","
+                + "\"foodMeasures\":[{\"amount\":1,\"measureUnitName\":\"cup\",\"gramWeight\":120}],"
+                + "\"foodNutrients\":[" + completeNutrients(364.0, 10.0, 76.0, 1.0) + "]}]}";
+        AtomicInteger searches = new AtomicInteger();
+        AtomicInteger details = new AtomicInteger();
+        NutritionDataAccessInterface lookup = new UsdaNutritionDataAccess("key", (url, body) -> {
+            searches.incrementAndGet();
+            return searchResponse;
+        }, url -> {
+            if (details.incrementAndGet() > 1) {
+                return "{\"foodPortions\":[{\"disseminationText\":\"1 tsp\",\"gramWeight\":3}]}";
+            }
+            switch (failure) {
+                case "http":
+                    throw new IOException("Details unavailable");
+                case "timeout":
+                    throw new HttpTimeoutException("Details timed out");
+                case "malformed":
+                    return "invalid JSON";
+                default:
+                    return "{\"foodPortions\":{}}";
+            }
+        });
+
+        IngredientNutritionData partial = lookup.findNutritionWithPortions(
+                "Flour", Set.of("cup", "tsp")).orElseThrow();
+        assertTrue(partial.isPortionLookupFailed());
+        assertEquals(364.0, partial.getCaloriesKcalPer100g(), TOLERANCE);
+        assertEquals(120.0, partial.getPortionWeightG("cup").orElseThrow());
+        assertTrue(partial.getPortionWeightG("tsp").isEmpty());
+        assertEquals(Optional.of("fdc:97"), partial.getSelectedFoodIdentity());
+        assertFalse(lookup.findNutrition("flour").orElseThrow().isPortionLookupFailed());
+
+        IngredientNutritionData retried = lookup.findNutritionWithPortions(
+                "Flour", Set.of("cup", "tsp")).orElseThrow();
+        assertFalse(retried.isPortionLookupFailed());
+        assertEquals(3.0, retried.getPortionWeightG("tsp").orElseThrow());
+        assertEquals(partial.getSelectedFoodIdentity(), retried.getSelectedFoodIdentity());
+        lookup.findNutritionWithPortions("Flour", Set.of("cup", "tsp"));
+        assertEquals(1, searches.get());
+        assertEquals(2, details.get());
+    }
+
     @Test
-    void testUnavailablePortionDetailsPreserveVerifiedNutrition() {
+    void testFailedEquivalentDetailsKeepThePrimaryPortionsAndRetryOnlyTheFailure() {
         String response = foods(food(97, "Flour, raw", "Foundation",
-                completeNutrients(364.0, 10.0, 76.0, 1.0)));
-        AtomicInteger detailRequests = new AtomicInteger();
+                completeNutrients(364.0, 10.0, 76.0, 1.0)),
+                food(98, "Flour, raw", "SR Legacy",
+                        completeNutrients(350.0, 9.0, 70.0, 1.0)));
+        AtomicInteger primary = new AtomicInteger();
+        AtomicInteger equivalent = new AtomicInteger();
         NutritionDataAccessInterface lookup = new UsdaNutritionDataAccess(
                 "key", (url, body) -> response, url -> {
-                    detailRequests.incrementAndGet();
-                    throw new IOException("Details unavailable");
-                });
+            if (url.contains("/97?")) {
+                primary.incrementAndGet();
+                return "{\"foodPortions\":[{\"disseminationText\":\"1 cup\",\"gramWeight\":120}]}";
+            }
+            if (equivalent.incrementAndGet() == 1) {
+                throw new IOException("Equivalent details unavailable");
+            }
+            return "{\"foodPortions\":[{\"disseminationText\":\"1 tsp\",\"gramWeight\":3}]}";
+        });
 
-        IngredientNutritionData result = lookup.findNutritionWithPortions(
-                "Flour", Set.of("cup")).orElseThrow();
-        assertEquals(364.0, result.getCaloriesKcalPer100g(), TOLERANCE);
-        assertTrue(result.getPortionWeightG("cup").isEmpty());
-        assertEquals(1, detailRequests.get());
+        IngredientNutritionData partial = lookup.findNutritionWithPortions(
+                "flour", Set.of("cup", "tsp")).orElseThrow();
+        assertTrue(partial.isPortionLookupFailed());
+        assertEquals(120.0, partial.getPortionWeightG("cup").orElseThrow());
+        assertTrue(partial.getPortionWeightG("tsp").isEmpty());
+
+        IngredientNutritionData retried = lookup.findNutritionWithPortions(
+                "flour", Set.of("cup", "tsp")).orElseThrow();
+        assertFalse(retried.isPortionLookupFailed());
+        assertEquals(120.0, retried.getPortionWeightG("cup").orElseThrow());
+        assertEquals(3.0, retried.getPortionWeightG("tsp").orElseThrow());
+        assertEquals(Optional.of("fdc:97"), retried.getSelectedFoodIdentity());
+        assertEquals(1, primary.get());
+        assertEquals(2, equivalent.get());
     }
 
     @Test
@@ -606,13 +674,18 @@ class UsdaNutritionDataAccessTest {
 
     @Test
     void testMalformedResponseFailsClearly() {
-        UsdaNutritionDataAccess dataAccess =
-                new UsdaNutritionDataAccess("key", url -> "{\"unexpected\":[]}");
+        AtomicInteger requests = new AtomicInteger();
+        UsdaNutritionDataAccess dataAccess = new UsdaNutritionDataAccess("key", url ->
+                requests.incrementAndGet() == 1 ? "{\"unexpected\":[]}"
+                        : foods(food(1, "Rice", "Foundation",
+                                completeNutrients(100.0, 10.0, 20.0, 5.0))));
 
         IllegalStateException exception = assertThrows(
                 IllegalStateException.class,
                 () -> dataAccess.findNutrition("rice"));
         assertTrue(exception.getMessage().contains("invalid response"));
+        assertTrue(dataAccess.findNutrition("rice").isPresent());
+        assertEquals(2, requests.get());
     }
 
     @Test
@@ -835,20 +908,21 @@ class UsdaNutritionDataAccessTest {
                 new UsdaNutritionDataAccess("key", url -> "{\"foods\":[]}");
 
         assertTrue(dataAccess.estimateWeightInGrams(
-                new Ingredient("Flour", 1.0, "cup")).isEmpty());
+                new Ingredient("Flour", 1.0, "cup"), Optional.empty()).isEmpty());
         assertTrue(dataAccess.estimateWeightInGrams(
-                new Ingredient("Garlic", 1.0, "piece")).isEmpty());
+                new Ingredient("Garlic", 1.0, "piece"), Optional.empty()).isEmpty());
         assertTrue(dataAccess.estimateWeightInGrams(
-                new Ingredient("Lemon", 1.0, "cup")).isEmpty());
+                new Ingredient("Lemon", 1.0, "cup"), Optional.empty()).isEmpty());
         assertTrue(dataAccess.estimateWeightInGrams(
-                new Ingredient("Olive Oil", 1.0, "piece")).isEmpty());
+                new Ingredient("Olive Oil", 1.0, "piece"), Optional.empty()).isEmpty());
     }
 
     private static void assertEstimatedWeight(UsdaNutritionDataAccess dataAccess,
                                               Ingredient ingredient,
                                               double expectedGrams) {
         assertEquals(expectedGrams,
-                dataAccess.estimateWeightInGrams(ingredient).orElseThrow(), TOLERANCE);
+                dataAccess.estimateWeightInGrams(ingredient, Optional.empty())
+                        .orElseThrow(), TOLERANCE);
     }
 
     private static String nutrient(int nutrientId, String unit, double value) {

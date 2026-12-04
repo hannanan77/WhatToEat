@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -20,10 +20,15 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import use_case.view_nutrition.IngredientNutritionData;
+import use_case.view_nutrition.NutritionAccessException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -163,6 +168,63 @@ class UsdaHttpClientTest {
             }).get(5, TimeUnit.SECONDS);
         } finally {
             caller.shutdownNow();
+            server.stop(0);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {401, 403})
+    void authenticationFailuresCanBeRetriedOnSearchAndDetails(int status) throws Exception {
+        final HttpServer server = localServer();
+        final AtomicInteger searches = new AtomicInteger();
+        final AtomicInteger details = new AtomicInteger();
+        final String denial = "{\"error\":\"Private upstream diagnostic\"}";
+        server.createContext("/search", exchange -> {
+            if (searches.incrementAndGet() == 1) {
+                respond(exchange, status, denial);
+            } else {
+                respond(exchange, 200, "{\"foods\":[{\"fdcId\":90,"
+                        + "\"description\":\"Carrots, raw\",\"dataType\":\"Foundation\","
+                        + "\"foodNutrients\":[{\"nutrientId\":1008,\"unitName\":\"KCAL\",\"value\":41},"
+                        + "{\"nutrientId\":1003,\"unitName\":\"G\",\"value\":1},"
+                        + "{\"nutrientId\":1005,\"unitName\":\"G\",\"value\":10},"
+                        + "{\"nutrientId\":1004,\"unitName\":\"G\",\"value\":0.2}]}]}");
+            }
+        });
+        server.createContext("/details", exchange -> {
+            if (details.incrementAndGet() == 1) {
+                respond(exchange, status, denial);
+            } else {
+                respond(exchange, 200, "{\"description\":\"Carrots, raw\",\"foodPortions\":[{"
+                        + "\"disseminationText\":\"1 regular carrot\",\"gramWeight\":61}]}");
+            }
+        });
+        server.start();
+        try {
+            final UsdaNutritionDataAccess adapter = new UsdaNutritionDataAccess(
+                    "local-test", (ignored, body) -> UsdaHttpClient.post(url(server) + "/search", body),
+                    ignored -> UsdaHttpClient.get(url(server) + "/details"));
+            final NutritionAccessException rejected = assertThrows(
+                    NutritionAccessException.class, () -> adapter.findNutrition("carrots"));
+            assertEquals("The nutrition service denied access.", rejected.getMessage());
+            assertNull(rejected.getCause());
+
+            final IngredientNutritionData partial = adapter.findNutritionWithPortions(
+                    "carrots", Set.of("pc")).orElseThrow();
+            assertTrue(partial.isPortionLookupFailed());
+            assertEquals(rejected.getMessage(), partial.getPortionLookupIssue());
+            assertEquals(41.0, partial.getCaloriesKcalPer100g());
+            assertTrue(partial.getPortionWeightG("pc").isEmpty());
+
+            final IngredientNutritionData recovered = adapter.findNutritionWithPortions(
+                    "carrots", Set.of("pc")).orElseThrow();
+            assertFalse(recovered.isPortionLookupFailed());
+            assertNull(recovered.getPortionLookupIssue());
+            assertEquals(61.0, recovered.getPortionWeightG("pc").orElseThrow());
+            assertEquals(partial.getSelectedFoodIdentity(), recovered.getSelectedFoodIdentity());
+            assertEquals(2, searches.get());
+            assertEquals(2, details.get());
+        } finally {
             server.stop(0);
         }
     }
