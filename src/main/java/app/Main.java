@@ -10,23 +10,8 @@ import javax.swing.WindowConstants;
 import data_access.FileRecipeLibraryDataAccess;
 import data_access.recipe_library.LocalRecipeImageCache;
 import data_access.recipe_library.TheMealDbGateway;
-import interface_adapter.recipe_library.BrowseSavedRecipesController;
-import interface_adapter.recipe_library.BrowseSavedRecipesPresenter;
-import interface_adapter.recipe_library.DeleteRecipeController;
-import interface_adapter.recipe_library.DeleteRecipePresenter;
-import interface_adapter.recipe_library.ImportRecipeController;
-import interface_adapter.recipe_library.ImportRecipePresenter;
-import interface_adapter.recipe_library.RecipeBrowserViewModel;
-import interface_adapter.recipe_library.ResolveSelectedRecipeController;
-import interface_adapter.recipe_library.SearchOnlineRecipesController;
-import interface_adapter.recipe_library.SearchOnlineRecipesPresenter;
-import use_case.recipe_library.BrowseSavedRecipesInteractor;
-import use_case.recipe_library.DeleteRecipeInteractor;
-import use_case.recipe_library.ImportRecipeInteractor;
 import use_case.recipe_library.OnlineRecipeGateway;
 import use_case.recipe_library.RecipeImageCache;
-import use_case.recipe_library.ResolveSelectedRecipeInteractor;
-import use_case.recipe_library.SearchOnlineRecipesInteractor;
 import view.AppNavigation;
 import view.recipe_library.RecipesPanel;
 
@@ -52,49 +37,9 @@ public class Main {
         final RecipeImageCache images =
                 new LocalRecipeImageCache(LocalRecipeImageCache.defaultDirectory());
         final OnlineRecipeGateway gateway = new TheMealDbGateway();
-        final RecipeBrowserViewModel viewModel = new RecipeBrowserViewModel();
-
-        final BrowseSavedRecipesController browseController =
-                new BrowseSavedRecipesController(
-                        new BrowseSavedRecipesInteractor(
-                                library, new BrowseSavedRecipesPresenter(viewModel)),
-                        viewModel);
-        final SearchOnlineRecipesPresenter searchPresenter =
-                new SearchOnlineRecipesPresenter(viewModel);
-        final SearchOnlineRecipesController searchController =
-                new SearchOnlineRecipesController(
-                        new SearchOnlineRecipesInteractor(
-                                gateway, library, searchPresenter),
-                        searchPresenter,
-                        viewModel);
-        final ImportRecipeController importController =
-                new ImportRecipeController(
-                        new ImportRecipeInteractor(
-                                gateway,
-                                library,
-                                images,
-                                new ImportRecipePresenter(
-                                        viewModel, browseController::execute)),
-                        viewModel);
-        final ResolveSelectedRecipeController selectionController =
-                new ResolveSelectedRecipeController(
-                        new ResolveSelectedRecipeInteractor(library, gateway));
-
-        final RecipesPanel recipesPanel = new RecipesPanel();
-        recipesPanel.bind(viewModel);
-        recipesPanel.setOnlineSearchAction(
-                () -> searchController.execute(recipesPanel.getSearchText()));
-        recipesPanel.setShowCollectionAction(browseController::execute);
-        final DeleteRecipeController deleteController =
-                new DeleteRecipeController(
-                        new DeleteRecipeInteractor(
-                                library,
-                                new DeleteRecipePresenter(viewModel, browseController::execute)),
-                        viewModel,
-                        browseController::execute);
-        recipesPanel.setDeleteAction(deleteController::execute);
-        recipesPanel.setImportAction(importController::execute);
-        recipesPanel.setRecipeResolver(selectionController);
+        final RecipeLibraryAssembly recipeLibrary =
+                new RecipeLibraryAssembly(library, images, gateway);
+        final RecipesPanel recipesPanel = recipeLibrary.getView();
 
         final NutritionAssembly nutritionAssembly = new NutritionAssembly(mainFrame);
         recipesPanel.setViewNutritionAction(nutritionAssembly::showForRecipe);
@@ -110,19 +55,19 @@ public class Main {
         final String recipesPage = "Recipes";
         navigation.addPage(recipesPage, () -> recipesPanel);
         navigation.addPage("Add Recipe", () -> AddRecipeAssembly.createView(library, () -> {
-            browseController.execute();
+            recipeLibrary.loadCollection();
             navigation.showPage(recipesPage);
         }));
         navigation.addPage("Weekly Meal Plan", () ->
                 WeeklyMealPlanAssembly.createPlanner(recipeId -> {
                     navigation.showPage(recipesPage);
-                    browseController.execute(() -> recipesPanel.showSavedRecipe(recipeId));
+                    recipeLibrary.loadCollection(() -> recipesPanel.showSavedRecipe(recipeId));
                 }));
         navigation.showPage(recipesPage);
         mainFrame.setContentPane(navigation);
         mainFrame.setSize(1100, 720);
         mainFrame.setLocationRelativeTo(null);
         mainFrame.setVisible(true);
-        browseController.execute();
+        recipeLibrary.loadCollection();
     }
 }
