@@ -1,4 +1,4 @@
-package view;
+package view.nutrition;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -26,6 +26,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import entity.Recipe;
+import view.UiTheme;
 
 /**
  * Modal host for the reusable Nutrition panel.
@@ -73,7 +74,7 @@ public class ViewNutritionDialog extends JDialog {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent event) {
-                nutritionView.cancelNutritionRequest();
+                nutritionView.closeNutritionRequest();
                 restoreFocus();
             }
         });
@@ -96,7 +97,7 @@ public class ViewNutritionDialog extends JDialog {
     }
 
     public void closeDialog() {
-        nutritionView.cancelNutritionRequest();
+        nutritionView.closeNutritionRequest();
         setVisible(false);
         restoreFocus();
     }

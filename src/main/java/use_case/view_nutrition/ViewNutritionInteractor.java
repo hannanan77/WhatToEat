@@ -8,12 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import entity.Ingredient;
 import entity.Recipe;
@@ -34,6 +34,13 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
     private static final int CARBOHYDRATES = 2;
     private static final int FAT = 3;
     private static final int NUTRIENT_COUNT = 4;
+
+    /** Generic failure feedback for a recipe-wide lookup failure. */
+    private static final String LOOKUP_ERROR =
+            "Nutrition information could not be retrieved.";
+    /** Feedback when the recipe deadline expires before any lookup finishes. */
+    private static final String LOOKUP_TIMEOUT =
+            "Nutrition lookup timed out. Check your connection and try again.";
 
     private final NutritionDataAccessInterface nutritionDataAccess;
     private final ViewNutritionOutputBoundary presenter;
@@ -84,18 +91,13 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
         catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }
-        catch (TimeoutException exception) {
-            presenter.prepareFailView(requestId,
-                    "Nutrition lookup timed out. Check your connection and try again.");
-        }
-        catch (ExecutionException | RuntimeException exception) {
-            presenter.prepareFailView(requestId,
-                    "Nutrition information could not be retrieved.");
+        catch (RuntimeException exception) {
+            presenter.prepareFailView(requestId, LOOKUP_ERROR);
         }
     }
 
     private void calculateNutrition(long requestId, Recipe recipe)
-            throws InterruptedException, ExecutionException, TimeoutException {
+            throws InterruptedException {
         final double[] totals = new double[NUTRIENT_COUNT];
         final boolean[] hasValue = new boolean[NUTRIENT_COUNT];
         final List<IngredientBreakdown> breakdown = new ArrayList<>();
@@ -130,34 +132,69 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
                 lookups = lookupNutrition(lookupIngredients,
                         portionRequirements);
 
+        boolean lookupCompleted = false;
+        boolean lookupFailed = false;
+        boolean lookupTimedOut = false;
+        boolean accessDenied = false;
         for (PreparedIngredient originalPrepared : preparedIngredients) {
-            final Optional<IngredientNutritionData> nutrition =
-                    originalPrepared.requiresNutrition()
-                            ? lookups.get(lookupKey(originalPrepared)).get()
-                            : Optional.empty();
-            final PreparedIngredient prepared =
-                    weightResolver.resolvePortionWeight(
-                            originalPrepared, nutrition);
-            final IngredientResult result = calculateIngredient(prepared, nutrition);
-            breakdown.add(result.breakdown);
-            containsEstimates = containsEstimates || result.containsEstimate;
-
-            if (!result.complete) {
-                complete = false;
-                notes.add(result.breakdown.getNote());
+            Optional<IngredientNutritionData> nutrition = Optional.empty();
+            String lookupIssue = null;
+            if (originalPrepared.requiresNutrition()) {
+                try {
+                    nutrition = lookups.get(lookupKey(originalPrepared)).get();
+                    lookupCompleted = true;
+                } catch (ExecutionException exception) {
+                    lookupFailed = true;
+                    if (exception.getCause() instanceof NutritionAccessException) {
+                        accessDenied = true;
+                        lookupIssue = NutritionAccessException.MESSAGE;
+                    } else {
+                        lookupIssue = "Nutrition lookup failed.";
+                    }
+                } catch (CancellationException exception) {
+                    lookupFailed = true;
+                    lookupTimedOut = true;
+                    lookupIssue = "Nutrition lookup timed out.";
+                }
             }
-            else if (result.breakdown.getNote() != null) {
-                notes.add(result.breakdown.getNote());
+
+            final IngredientResult result = lookupIssue == null
+                    ? calculateIngredient(weightResolver.resolvePortionWeight(
+                            originalPrepared, nutrition), nutrition)
+                    : unavailableIngredient(originalPrepared.getIngredient(),
+                            originalPrepared.getNormalizedUnit(), null,
+                            originalPrepared.isEstimatedWeight());
+            if (nutrition.isPresent()
+                    && nutrition.get().isPortionLookupFailed()) {
+                lookupIssue = nutrition.get().getPortionLookupIssue();
+            }
+            final IngredientBreakdown row = lookupIssue == null
+                    ? result.breakdown
+                    : result.breakdown.withTemporaryIssue(lookupIssue);
+            breakdown.add(row);
+            containsEstimates = containsEstimates || result.containsEstimate;
+            complete = complete && result.complete;
+            if (row.getNote() != null) {
+                notes.add(row.getNote());
+            }
+            if (lookupIssue != null) {
+                notes.add(row.getIngredientName() + ": " + lookupIssue);
             }
 
             addKnownValue(totals, hasValue, CALORIES,
-                    result.breakdown.getContribution().getCaloriesKcal());
+                    row.getContribution().getCaloriesKcal());
             addKnownValue(totals, hasValue, PROTEIN,
-                    result.breakdown.getContribution().getProteinG());
+                    row.getContribution().getProteinG());
             addKnownValue(totals, hasValue, CARBOHYDRATES,
-                    result.breakdown.getContribution().getCarbohydratesG());
+                    row.getContribution().getCarbohydratesG());
             addKnownValue(totals, hasValue, FAT,
-                    result.breakdown.getContribution().getFatG());
+                    row.getContribution().getFatG());
+        }
+        if (lookupFailed && !lookupCompleted) {
+            presenter.prepareFailView(requestId, accessDenied
+                    ? NutritionAccessException.MESSAGE
+                    : lookupTimedOut ? LOOKUP_TIMEOUT : LOOKUP_ERROR);
+            return;
         }
 
         final NutritionValues totalNutrition = createNutritionValues(totals, hasValue);
@@ -197,7 +234,7 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
     private Map<String, Future<Optional<IngredientNutritionData>>>
             lookupNutrition(final Map<String, PreparedIngredient> ingredients,
                             final Map<String, Set<String>> portionRequirements)
-            throws InterruptedException, ExecutionException, TimeoutException {
+            throws InterruptedException {
         final ExecutorCompletionService<Optional<IngredientNutritionData>>
                 completions = new ExecutorCompletionService<>(lookupExecutor);
         final Map<String, Future<Optional<IngredientNutritionData>>> lookups =
@@ -219,16 +256,14 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
             for (int remaining = lookups.size(); remaining > 0; remaining--) {
                 final long timeLeft = lookupTimeoutNanos
                         - (System.nanoTime() - waitStarted);
-                final Future<Optional<IngredientNutritionData>> completed =
-                        completions.poll(timeLeft, TimeUnit.NANOSECONDS);
-                if (completed == null) {
-                    throw new TimeoutException();
+                if (completions.poll(timeLeft, TimeUnit.NANOSECONDS) == null) {
+                    // Let started work fill the cache for the next request.
+                    lookups.values().forEach(lookup -> lookup.cancel(false));
+                    break;
                 }
-                completed.get();
             }
             return lookups;
-        } catch (InterruptedException | ExecutionException
-                 | TimeoutException | RuntimeException exception) {
+        } catch (InterruptedException | RuntimeException exception) {
             // Running lookups can still fill the cache for a newer recipe.
             lookups.values().forEach(lookup -> lookup.cancel(false));
             throw exception;
@@ -262,13 +297,19 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
 
         if (nutritionResult.isEmpty() && prepared.requiresNutrition()) {
             return unavailableIngredient(ingredient, normalizedUnit,
-                    "Nutrition data is unavailable for " + ingredient.getName() + ".",
+                    "No matching food was found for " + ingredient.getName()
+                            + ".",
                     estimatedWeight);
         }
 
         if (weightInGrams == null) {
-            return unavailableIngredient(ingredient, normalizedUnit,
-                    prepared.missingWeightNote(), false);
+            final String note = prepared.needsPortionWeight()
+                    && !Ingredient.isPackageUnit(normalizedUnit)
+                    ? "No documented weight is available for "
+                            + ingredient.getName() + "."
+                    : prepared.missingWeightNote();
+            return unavailableIngredient(
+                    ingredient, normalizedUnit, note, false);
         }
 
         final IngredientNutritionData nutrition = nutritionResult.orElseThrow();

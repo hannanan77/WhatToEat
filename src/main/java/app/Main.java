@@ -7,6 +7,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
+import app.nutrition.NutritionAssembly;
 import data_access.FileRecipeLibraryDataAccess;
 import data_access.recipe_library.LocalRecipeImageCache;
 import data_access.recipe_library.TheMealDbGateway;
@@ -42,7 +43,7 @@ public class Main {
         final RecipesPanel recipesPanel = recipeLibrary.getView();
 
         final NutritionAssembly nutritionAssembly = new NutritionAssembly(mainFrame);
-        recipesPanel.setViewNutritionAction(nutritionAssembly::showForRecipe);
+        nutritionAssembly.connectTo(recipesPanel);
 
         final boolean mac = System.getProperty("os.name").startsWith("Mac");
         if (mac) {

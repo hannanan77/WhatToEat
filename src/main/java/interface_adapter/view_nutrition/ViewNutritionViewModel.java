@@ -6,12 +6,19 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import use_case.view_nutrition.ViewNutritionOutputData;
+
 /**
  * Stores display-ready nutrition values for the Swing view.
  */
 public class ViewNutritionViewModel {
 
     public static final String VIEW_NAME = "view nutrition";
+
+    /** Feedback for a partial result that can be retried. */
+    public static final String RETRY_LOOKUP_MESSAGE =
+            "Some ingredient details could not be loaded. "
+                    + "Select Retry to try again.";
 
     private final PropertyChangeSupport propertyChangeSupport =
             new PropertyChangeSupport(this);
@@ -27,6 +34,8 @@ public class ViewNutritionViewModel {
     private boolean containsEstimates;
     private boolean loading;
     private boolean error;
+    /** Feedback for a partial result that can be retried, or null. */
+    private String retryLookupMessage;
     private long activeRequestId;
 
     public void addPropertyChangeListener(PropertyChangeListener listener) {
@@ -50,11 +59,7 @@ public class ViewNutritionViewModel {
     }
 
     public synchronized List<String[]> getIngredientRows() {
-        final List<String[]> copy = new ArrayList<>();
-        for (String[] row : ingredientRows) {
-            copy.add(row.clone());
-        }
-        return Collections.unmodifiableList(copy);
+        return Collections.unmodifiableList(copyRows(ingredientRows));
     }
 
     public synchronized String getStatusMessage() {
@@ -81,23 +86,43 @@ public class ViewNutritionViewModel {
         return error;
     }
 
-    synchronized void setNutrition(long requestId, String recipeName, String servings,
-                                   String[] totalValues, String[] perServingValues,
-                                   List<String[]> ingredientRows, String statusMessage,
-                                   boolean totalComplete, boolean dataAvailable,
-                                   boolean containsEstimates) {
-        if (requestId != activeRequestId) {
+    /**
+     * Indicates whether a displayed partial result can be retried.
+     * @return true when an ingredient lookup or portion request failed
+     */
+    public synchronized boolean hasRetryableLookup() {
+        return retryLookupMessage != null;
+    }
+
+    /**
+     * Publishes display values if the result belongs to the active request.
+     * @param result completed nutrition request
+     * @param formattedServings displayed serving count
+     * @param formattedTotals displayed recipe totals
+     * @param formattedPerServing displayed per-serving totals
+     * @param formattedRows displayed ingredient rows
+     * @param message summary for the displayed result
+     * @param retryMessage feedback for a retryable lookup, or null
+     */
+    synchronized void setNutrition(
+            final ViewNutritionOutputData result,
+            final String formattedServings, final String[] formattedTotals,
+            final String[] formattedPerServing,
+            final List<String[]> formattedRows, final String message,
+            final String retryMessage) {
+        if (result.getRequestId() != activeRequestId) {
             return;
         }
-        this.recipeName = recipeName;
-        this.servings = servings;
-        this.totalValues = totalValues.clone();
-        this.perServingValues = perServingValues.clone();
-        this.ingredientRows = copyRows(ingredientRows);
-        this.statusMessage = statusMessage;
-        this.totalComplete = totalComplete;
-        this.dataAvailable = dataAvailable;
-        this.containsEstimates = containsEstimates;
+        this.recipeName = result.getRecipeName();
+        this.servings = formattedServings;
+        this.totalValues = formattedTotals.clone();
+        this.perServingValues = formattedPerServing.clone();
+        this.ingredientRows = copyRows(formattedRows);
+        this.statusMessage = message;
+        this.totalComplete = result.isTotalComplete();
+        this.dataAvailable = result.getTotalNutrition().hasAnyValue();
+        this.containsEstimates = result.containsEstimates();
+        this.retryLookupMessage = retryMessage;
         this.loading = false;
         this.error = false;
         notifyStateChanged();
@@ -129,8 +154,19 @@ public class ViewNutritionViewModel {
         notifyStateChanged();
     }
 
-    /** Prevents a background request from publishing after the dialog closes. */
-    synchronized void invalidateRequest(long requestId) {
+    /**
+     * Identifies results that can be reused when the dialog reopens.
+     * @return whether the result has settled without a retryable failure
+     */
+    synchronized boolean canKeepCompletedResult() {
+        return !loading && !error && retryLookupMessage == null;
+    }
+
+    /**
+     * Blocks background updates from invalidated requests.
+     * @param requestId ID that subsequent updates must match
+     */
+    synchronized void invalidateRequest(final long requestId) {
         activeRequestId = requestId;
     }
 
@@ -141,9 +177,10 @@ public class ViewNutritionViewModel {
         totalComplete = false;
         dataAvailable = false;
         containsEstimates = false;
+        retryLookupMessage = null;
     }
 
-    private List<String[]> copyRows(List<String[]> rows) {
+    private static List<String[]> copyRows(final List<String[]> rows) {
         final List<String[]> copy = new ArrayList<>();
         for (String[] row : rows) {
             copy.add(row.clone());
@@ -165,5 +202,122 @@ public class ViewNutritionViewModel {
         return new String[] {
             "Calculating...", "Calculating...", "Calculating...", "Calculating..."
         };
+    }
+
+    /**
+     * Captures all display fields under the same monitor as updates.
+     * @return one stable state for an entire render on the event thread
+     */
+    public synchronized DisplayState snapshot() {
+        return new DisplayState(this);
+    }
+
+    /** Immutable display values from one point in time. */
+    public static final class DisplayState {
+        /** The displayed recipe name. */
+        private final String recipeName;
+        /** The displayed serving count. */
+        private final String servings;
+        /** A copy of the recipe totals. */
+        private final String[] totalValues;
+        /** A copy of the per-serving totals. */
+        private final String[] perServingValues;
+        /** Copies of the ingredient rows. */
+        private final List<String[]> ingredientRows;
+        /** The status message. */
+        private final String statusMessage;
+        /** Whether the recipe totals are complete. */
+        private final boolean totalComplete;
+        /** Whether any nutritional data is available. */
+        private final boolean dataAvailable;
+        /** Whether the result contains estimates. */
+        private final boolean containsEstimates;
+        /** Whether the request is loading. */
+        private final boolean loading;
+        /** Whether the request failed. */
+        private final boolean error;
+        /** Feedback for a retryable lookup, or null. */
+        private final String retryLookupMessage;
+
+        private DisplayState(final ViewNutritionViewModel model) {
+            // The model replaces arrays and rows on update. Getters copy them.
+            recipeName = model.recipeName;
+            servings = model.servings;
+            totalValues = model.totalValues;
+            perServingValues = model.perServingValues;
+            ingredientRows = model.ingredientRows;
+            statusMessage = model.statusMessage;
+            totalComplete = model.totalComplete;
+            dataAvailable = model.dataAvailable;
+            containsEstimates = model.containsEstimates;
+            loading = model.loading;
+            error = model.error;
+            retryLookupMessage = model.retryLookupMessage;
+        }
+
+        /** @return the displayed recipe name */
+        public String getRecipeName() {
+            return recipeName;
+        }
+
+        /** @return the displayed serving count */
+        public String getServings() {
+            return servings;
+        }
+
+        /** @return a copy of the recipe totals */
+        public String[] getTotalValues() {
+            return totalValues.clone();
+        }
+
+        /** @return a copy of the per-serving totals */
+        public String[] getPerServingValues() {
+            return perServingValues.clone();
+        }
+
+        /** @return copies of the ingredient rows */
+        public List<String[]> getIngredientRows() {
+            return Collections.unmodifiableList(copyRows(ingredientRows));
+        }
+
+        /** @return the status message */
+        public String getStatusMessage() {
+            return statusMessage;
+        }
+
+        /** @return whether the recipe totals are complete */
+        public boolean isTotalComplete() {
+            return totalComplete;
+        }
+
+        /** @return whether any nutritional data is available */
+        public boolean isDataAvailable() {
+            return dataAvailable;
+        }
+
+        /** @return whether the result contains estimates */
+        public boolean containsEstimates() {
+            return containsEstimates;
+        }
+
+        /** @return whether the request is loading */
+        public boolean isLoading() {
+            return loading;
+        }
+
+        /** @return whether the request failed */
+        public boolean isError() {
+            return error;
+        }
+
+        /** @return whether a lookup can be retried */
+        public boolean hasRetryableLookup() {
+            return retryLookupMessage != null;
+        }
+
+        /** @return safe feedback for a retryable lookup, or null */
+        public String getRetryLookupMessage() {
+            return retryLookupMessage;
+        }
     }
 }

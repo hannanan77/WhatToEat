@@ -155,6 +155,88 @@ class ViewNutritionControllerTest {
         controller.cancelCurrentRequest();
     }
 
+    @Test
+    void repeatedSelectionReusesAnEquivalentSnapshotAndReopensACompletedResult() {
+        final Recipe selected = recipe("Recipe A");
+        final Recipe resolvedAgain = new Recipe(selected.getId(), selected.getName(),
+                List.of(new Ingredient("Rice", 100.0, "g")), selected.getInstructions(),
+                "https://example.com/rice.jpg", selected.getServings());
+        controller.selectionChanged(selected.getId());
+        controller.prefetch(selected);
+        controller.selectionChanged(selected.getId());
+        controller.prefetch(resolvedAgain);
+        controller.execute(resolvedAgain);
+        controller.selectionChanged("another-recipe");
+        runner.task(0).run();
+        publish(inputs.get(0));
+
+        controller.closeDialog();
+        controller.execute(resolvedAgain);
+        assertFalse(viewModel.isLoading());
+        assertTrue(viewModel.isDataAvailable());
+        assertEquals(1, runner.tasks.size());
+    }
+
+    @Test
+    void aChangedNutritionInputRefreshesTheRequestEvenWithTheSameRecipeId() {
+        final Recipe original = recipe("Recipe A");
+        final List<Recipe> updates = List.of(
+                new Recipe("other-id", original.getName(), original.getIngredients(),
+                        original.getInstructions(), null, 1),
+                new Recipe(original.getId(), "New name", original.getIngredients(),
+                        original.getInstructions(), null, 1),
+                new Recipe(original.getId(), original.getName(), original.getIngredients(),
+                        original.getInstructions(), null, null),
+                new Recipe(original.getId(), original.getName(), original.getIngredients(),
+                        List.of("Boil the rice."), null, 1),
+                withIngredients(original, List.of(new Ingredient("Beans", 100.0, "g"))),
+                withIngredients(original, List.of(new Ingredient("Rice", 200.0, "g"))),
+                withIngredients(original, List.of(new Ingredient("Rice", 100.0, "oz"))),
+                withIngredients(original, List.of(original.getIngredients().get(0),
+                        new Ingredient("Beans", 100.0, "g"))));
+
+        for (Recipe changed : updates) {
+            final int previousCount = runner.tasks.size();
+            controller.prefetch(original);
+            controller.prefetch(changed);
+            assertEquals(previousCount + 2, runner.tasks.size());
+            assertTrue(runner.task(previousCount).isCancelled());
+            controller.cancelCurrentRequest();
+        }
+    }
+
+    @Test
+    void clearingSelectionInvalidatesAnAlreadyRunningPrefetch() {
+        controller.prefetch(recipe("Recipe A"));
+        runner.task(0).run();
+        controller.selectionChanged(null);
+        publish(inputs.get(0));
+        assertFalse(viewModel.isDataAvailable());
+
+        controller.prefetch(recipe("Recipe A"));
+        assertEquals(2, runner.tasks.size());
+    }
+
+    @Test
+    void closingALoadingOrFailedDialogRequiresAFreshRequestOnReopen() {
+        final Recipe selected = recipe("Recipe A");
+        controller.execute(selected);
+        controller.closeDialog();
+        assertTrue(runner.task(0).isCancelled());
+
+        controller.execute(selected);
+        runner.task(1).onFailure.run();
+        controller.closeDialog();
+        controller.execute(selected);
+        assertEquals(3, runner.tasks.size());
+        assertTrue(viewModel.isLoading());
+    }
+
+    private static Recipe withIngredients(Recipe original, List<Ingredient> ingredients) {
+        return new Recipe(original.getId(), original.getName(), ingredients,
+                original.getInstructions(), null, original.getServings());
+    }
+
     private void publish(final ViewNutritionInputData input) {
         final Recipe selected = input.getRecipe();
         final NutritionValues values = new NutritionValues(200.0, 15.0, 8.0, 10.0);

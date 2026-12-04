@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,14 +10,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import data_access.UsdaHttpClient.DetailGateway;
-import data_access.UsdaHttpClient.SearchGateway;
+import data_access.nutrition.UsdaHttpClient.DetailGateway;
+import data_access.nutrition.UsdaHttpClient.SearchGateway;
 import entity.Ingredient;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import use_case.view_nutrition.IngredientNutritionData;
 import use_case.view_nutrition.IngredientWeightLookup;
+import use_case.view_nutrition.NutritionAccessException;
 import use_case.view_nutrition.NutritionDataAccessInterface;
 
 /**
@@ -27,26 +28,30 @@ import use_case.view_nutrition.NutritionDataAccessInterface;
 public class UsdaNutritionDataAccess
         implements NutritionDataAccessInterface, IngredientWeightLookup {
 
-    /** Shared immutable classpath references for all Adapter instances. */
-    private static final IngredientReferenceStore REFERENCES =
+    /** Shared immutable references for production and default test wiring. */
+    private static final IngredientReferenceStore DEFAULT_REFERENCES =
             IngredientReferenceStore.loadResource();
+    /** Namespace used by USDA record references. */
+    private static final String FDC_REFERENCE_PREFIX = "fdc:";
 
     /** Sends requests to the configured USDA endpoint. */
     private final UsdaHttpClient client;
+    /** Local weights and nutrition tied to records or recipe measurements. */
+    private final IngredientReferenceStore references;
     /** Parses JSON from USDA search and detail responses. */
     private final UsdaResponseParser responseParser = new UsdaResponseParser();
     private final UsdaFoodMatcher foodMatcher = new UsdaFoodMatcher();
-    private final Map<String, Optional<IngredientNutritionData>> cache =
+    /** Cached matches keyed by normalized name and lookup mode. */
+    private final Map<String, Optional<FoodSelection>> cache =
             new ConcurrentHashMap<>();
     private final Map<String, Optional<IngredientNutritionData>> portionCache =
             new ConcurrentHashMap<>();
-    private final Map<String, Long> selectedFoodIds = new ConcurrentHashMap<>();
-    private final Map<String, Long> equivalentPortionFoodIds = new ConcurrentHashMap<>();
     private final Map<Long, Map<String, Double>> detailPortionCache = new ConcurrentHashMap<>();
 
     /** Uses the shared USDA proxy, with an optional URL override. */
     public UsdaNutritionDataAccess() {
-        this(UsdaHttpClient.forProxy(System.getenv("USDA_PROXY_URL")));
+        this(UsdaHttpClient.forProxy(System.getenv("USDA_PROXY_URL")),
+                DEFAULT_REFERENCES);
     }
 
     /**
@@ -54,8 +59,8 @@ public class UsdaNutritionDataAccess
      * @param apiKey test credential for direct USDA URLs
      * @param gateway supplies search and detail response bodies
      */
-    UsdaNutritionDataAccess(final String apiKey,
-            final DetailGateway gateway) {
+    UsdaNutritionDataAccess(
+            final String apiKey, final DetailGateway gateway) {
         this(apiKey, (url, requestBody) -> gateway.get(url), gateway);
     }
 
@@ -76,22 +81,33 @@ public class UsdaNutritionDataAccess
      * @param search supplies search responses
      * @param details supplies detail responses
      */
-    UsdaNutritionDataAccess(final String apiKey, final SearchGateway search,
+    UsdaNutritionDataAccess(
+            final String apiKey, final SearchGateway search,
             final DetailGateway details) {
-        this(new UsdaHttpClient(apiKey, null, search, details));
+        this(apiKey, search, details, DEFAULT_REFERENCES);
     }
 
-    private UsdaNutritionDataAccess(final UsdaHttpClient httpClient) {
+    UsdaNutritionDataAccess(
+            final String apiKey, final SearchGateway search,
+            final DetailGateway details,
+            final IngredientReferenceStore referenceStore) {
+        this(new UsdaHttpClient(apiKey, null, search, details), referenceStore);
+    }
+
+    private UsdaNutritionDataAccess(
+            final UsdaHttpClient httpClient,
+            final IngredientReferenceStore referenceStore) {
         this.client = httpClient;
+        this.references = referenceStore;
     }
 
     @Override
     public Optional<IngredientNutritionData> findNutrition(String ingredientName) {
-        return findNutrition(ingredientName, false);
+        return findFood(ingredientName, false).map(food -> food.nutrition);
     }
 
-    private Optional<IngredientNutritionData> findNutrition(
-            String ingredientName, boolean seasoningOnly) {
+    private Optional<FoodSelection> findFood(
+            final String ingredientName, final boolean seasoningOnly) {
         if (ingredientName == null || ingredientName.isBlank()) {
             return Optional.empty();
         }
@@ -102,7 +118,7 @@ public class UsdaNutritionDataAccess
             return Optional.empty();
         }
         return cache.computeIfAbsent(lookupKey(normalizedName, seasoningOnly),
-                key -> loadNutrition(normalizedName, key, seasoningOnly));
+                ignored -> loadNutrition(normalizedName, seasoningOnly));
     }
 
     /**
@@ -129,30 +145,40 @@ public class UsdaNutritionDataAccess
 
     private Optional<IngredientNutritionData> findNutritionWithPortions(
             String ingredientName, Set<String> requestedUnits, boolean seasoningOnly) {
-        final Optional<IngredientNutritionData> nutrition =
-                findNutrition(ingredientName, seasoningOnly);
-        if (nutrition.isEmpty()) {
-            return nutrition;
+        final Optional<FoodSelection> match = findFood(
+                ingredientName, seasoningOnly);
+        if (match.isEmpty()) {
+            return Optional.empty();
         }
+        final FoodSelection food = match.orElseThrow();
+        final IngredientNutritionData nutrition = food.nutrition;
         if (requestedUnits != null && !requestedUnits.isEmpty()
-                && requestedUnits.stream().allMatch(unit -> nutrition.get()
-                .getPortionWeightG(unit).isPresent())) {
-            return nutrition;
+                && requestedUnits.stream().allMatch(unit ->
+                        nutrition.getPortionWeightG(unit).isPresent())) {
+            return Optional.of(nutrition);
         }
-        final String key = lookupKey(Ingredient.foodNameKey(ingredientName), seasoningOnly);
-        Optional<IngredientNutritionData> withPortions = nutrition;
+        final String key = lookupKey(Ingredient.foodNameKey(ingredientName),
+                seasoningOnly);
+        Optional<IngredientNutritionData> withPortions = Optional.of(nutrition);
         try {
             withPortions = portionCache.computeIfAbsent(key, ignored ->
-                    Optional.of(addPortionWeights(nutrition.get(), selectedFoodIds.get(key), null)));
-            final Long equivalent = equivalentPortionFoodIds.get(key);
+                    Optional.of(addPortionWeights(
+                            nutrition, food.selectedId, null)));
+            final Long equivalent = food.equivalentPortionId;
             final IngredientNutritionData selected = withPortions.orElseThrow();
             if (equivalent != null && requestedUnits != null && requestedUnits.stream()
                     .anyMatch(unit -> selected.getPortionWeightG(unit).isEmpty())) {
                 return Optional.of(addPortionWeights(selected, equivalent, requestedUnits));
             }
         }
-        catch (UncheckedIOException exception) {
-            // Keep verified portions already obtained. Details can be retried on the next lookup.
+        catch (NutritionAccessException exception) {
+            return withPortions.map(data -> data.withPortionLookupFailure(
+                    NutritionAccessException.MESSAGE));
+        }
+        catch (UncheckedIOException | JSONException exception) {
+            // Report the limitation without caching the failed details.
+            return withPortions.map(
+                    IngredientNutritionData::withPortionLookupFailure);
         }
         return withPortions;
     }
@@ -161,48 +187,51 @@ public class UsdaNutritionDataAccess
         return seasoningOnly ? "\u0000" + name : name;
     }
 
-    private Optional<IngredientNutritionData> loadNutrition(
-            String ingredientName, String key, boolean seasoningOnly) {
+    private Optional<FoodSelection> loadNutrition(
+            final String ingredientName, final boolean seasoningOnly) {
         try {
             final JSONArray foods = searchFoods(ingredientName);
             final Map<String, Boolean> fallbacks = foodMatcher.fallbackNames(ingredientName);
             final Optional<IngredientNutritionData> reference =
-                    REFERENCES.nutrition(ingredientName, seasoningOnly)
+                    references.nutrition(ingredientName, seasoningOnly)
                             .or(() -> fallbacks.entrySet().stream()
                                     .filter(entry -> !entry.getValue())
-                                    .flatMap(entry -> REFERENCES.nutrition(
+                                    .flatMap(entry -> references.nutrition(
                                             entry.getKey(), seasoningOnly)
                                             .stream())
                                     .findFirst());
             final boolean completeOnly = fallbacks.containsValue(true) || reference.isPresent();
-            final Optional<IngredientNutritionData> match =
-                    selectNutrition(foods, key, ingredientName, false, seasoningOnly, completeOnly);
+            final Optional<FoodSelection> match = selectFood(
+                    foods, ingredientName, false, seasoningOnly, completeOnly);
             if (match.isPresent()) {
                 return match;
             }
             for (Map.Entry<String, Boolean> fallback : fallbacks.entrySet()) {
-                final Optional<IngredientNutritionData> local = selectNutrition(
-                        foods, key, fallback.getKey(), fallback.getValue(), seasoningOnly, completeOnly);
+                final Optional<FoodSelection> local = selectFood(
+                        foods, fallback.getKey(), fallback.getValue(),
+                        seasoningOnly, completeOnly);
                 if (local.isPresent()) {
                     return local;
                 }
             }
             for (Map.Entry<String, Boolean> fallback : fallbacks.entrySet()) {
-                final Optional<IngredientNutritionData> result = selectNutrition(
-                        searchFoods(fallback.getKey()), key,
-                        fallback.getKey(), fallback.getValue(), seasoningOnly, completeOnly);
+                final Optional<FoodSelection> result = selectFood(
+                        searchFoods(fallback.getKey()), fallback.getKey(),
+                        fallback.getValue(), seasoningOnly, completeOnly);
                 if (result.isPresent()) {
                     return result;
                 }
             }
             if (fallbacks.isEmpty() && reference.isEmpty()
                     && !foodMatcher.hasExplicitPreparation(ingredientName)) {
-                return selectNutrition(searchFoods(ingredientName + " raw"),
-                        key, ingredientName, false, seasoningOnly, false);
+                return selectFood(searchFoods(ingredientName + " raw"),
+                        ingredientName, false, seasoningOnly, false);
             }
-            return reference.or(() -> completeOnly
-                    ? selectNutrition(foods, key, ingredientName, false, seasoningOnly, false)
-                    : Optional.empty());
+            return reference.map(data -> new FoodSelection(data, null, null))
+                    .or(() -> completeOnly
+                            ? selectFood(foods, ingredientName, false,
+                                    seasoningOnly, false)
+                            : Optional.empty());
         }
         catch (IOException exception) {
             throw new UncheckedIOException(
@@ -236,13 +265,9 @@ public class UsdaNutritionDataAccess
                 }
             }
         }
-        return new IngredientNutritionData(
-                nutrition.getCaloriesKcalPer100g(),
-                nutrition.getProteinGPer100g(),
-                nutrition.getCarbohydratesGPer100g(),
-                nutrition.getFatGPer100g(),
-                nutrition.isEstimatedNutritionData(), nutrition.getNote(), portions,
-                nutrition.isSeasoning(), nutrition.getCategoryDensityGPerMl());
+        return nutrition.withLookupDetails(portions,
+                nutrition.getCategoryDensityGPerMl(),
+                nutrition.getSelectedFoodIdentity().orElse(null));
     }
 
     private Map<String, Double> loadPortionWeights(long fdcId) {
@@ -253,30 +278,29 @@ public class UsdaNutritionDataAccess
             throw new UncheckedIOException(
                     "USDA FoodData Central food details could not be reached.", exception);
         }
-        catch (JSONException exception) {
-            throw new IllegalStateException(
-                    "USDA FoodData Central returned invalid food details.", exception);
-        }
     }
 
     @Override
     public Optional<Ingredient> findRecipePortion(final String recipeId,
             final Ingredient ingredient, final Integer knownServings) {
-        return REFERENCES.recipePortion(recipeId, ingredient, knownServings);
+        return references.recipePortion(recipeId, ingredient, knownServings);
     }
 
     @Override
-    public Optional<Double> estimateWeightInGrams(Ingredient ingredient) {
+    public Optional<Double> estimateWeightInGrams(
+            final Ingredient ingredient,
+            final Optional<String> selectedFoodIdentity) {
         if (ingredient == null || !ingredient.hasKnownQuantity()) {
             return Optional.empty();
         }
 
         final String unit = ingredient.getNormalizedUnit();
-        final Long fdcId = selectedFoodIds.get(Ingredient.foodNameKey(ingredient.getName()));
-        Double gramsPerUnit = fdcId == null ? null
-                : REFERENCES.weights("fdc:" + fdcId).get(unit);
+        Double gramsPerUnit = selectedFoodIdentity
+                .filter(identity -> identity.startsWith(FDC_REFERENCE_PREFIX))
+                .map(identity -> references.weights(identity).get(unit))
+                .orElse(null);
         if (gramsPerUnit == null) {
-            gramsPerUnit = REFERENCES.weights(ingredient.getName()).get(unit);
+            gramsPerUnit = references.weights(ingredient.getName()).get(unit);
         }
         if (gramsPerUnit == null) {
             return Optional.empty();
@@ -287,8 +311,10 @@ public class UsdaNutritionDataAccess
                 ? Optional.of(totalGrams) : Optional.empty();
     }
 
-    private Optional<IngredientNutritionData> selectNutrition(JSONArray foods, String key,
-                                                              String matchName, boolean broaderEquivalent, boolean seasoningOnly, boolean completeOnly) {
+    private Optional<FoodSelection> selectFood(
+            final JSONArray foods, final String matchName,
+            final boolean broaderEquivalent, final boolean seasoningOnly,
+            final boolean completeOnly) {
         final List<UsdaFoodMatcher.Candidate> candidates = new ArrayList<>();
         final List<IngredientNutritionData> nutritionValues = new ArrayList<>();
         final List<Long> foodIds = new ArrayList<>();
@@ -310,33 +336,61 @@ public class UsdaNutritionDataAccess
         final Optional<UsdaFoodMatcher.Match> match =
                 foodMatcher.findBestMatchWithMetadata(matchName, candidates);
         return match.map(selected -> {
-            final int selectedIndex = selected.getCandidateIndex();
-            final long fdcId = foodIds.get(selectedIndex);
-            if (fdcId >= 0) {
-                selectedFoodIds.put(key, fdcId);
-                for (int i = 0; i < candidates.size(); i++) {
-                    final long equivalentId = foodIds.get(i);
-                    if (equivalentId >= 0 && equivalentId != fdcId
-                            && candidates.get(selectedIndex).hasSameDescription(candidates.get(i))) {
-                        equivalentPortionFoodIds.put(key, equivalentId);
-                        break;
-                    }
-                }
-            }
-            return withReferenceDensity(nutritionValues.get(selectedIndex), matchName);
+            final int index = selected.getCandidateIndex();
+            final long fdcId = foodIds.get(index);
+            final Long selectedId = fdcId < 0 ? null : fdcId;
+            final Long equivalentPortionId = selectedId == null ? null
+                    : findEquivalentPortionId(
+                            candidates, foodIds, index, fdcId);
+            final IngredientNutritionData nutrition = withReferenceMetadata(
+                    nutritionValues.get(index), matchName, selectedId);
+            return new FoodSelection(
+                    nutrition, selectedId, equivalentPortionId);
         });
     }
 
-    private IngredientNutritionData withReferenceDensity(
-            IngredientNutritionData nutrition, String foodName) {
-        final Double density = REFERENCES.density(foodName);
-        if (density == null) {
+    private Long findEquivalentPortionId(
+            final List<UsdaFoodMatcher.Candidate> candidates,
+            final List<Long> foodIds, final int index, final long selectedId) {
+        for (int i = 0; i < candidates.size(); i++) {
+            final long equivalent = foodIds.get(i);
+            if (equivalent >= 0 && equivalent != selectedId
+                    && candidates.get(index)
+                            .hasSameDescription(candidates.get(i))) {
+                return equivalent;
+            }
+        }
+        return null;
+    }
+
+    private IngredientNutritionData withReferenceMetadata(
+            final IngredientNutritionData nutrition, final String foodName,
+            final Long selectedId) {
+        final Double density = references.density(foodName);
+        final String identity = selectedId == null ? null
+                : FDC_REFERENCE_PREFIX + selectedId;
+        if (density == null && identity == null) {
             return nutrition;
         }
-        return new IngredientNutritionData(
-                nutrition.getCaloriesKcalPer100g(), nutrition.getProteinGPer100g(),
-                nutrition.getCarbohydratesGPer100g(), nutrition.getFatGPer100g(),
-                nutrition.isEstimatedNutritionData(), nutrition.getNote(),
-                nutrition.getPortionWeightsG(), nutrition.isSeasoning(), density);
+        return nutrition.withLookupDetails(
+                nutrition.getPortionWeightsG(), density, identity);
+    }
+
+    /** Keeps nutrition and both associated record IDs in one cache entry. */
+    private static final class FoodSelection {
+        /** Nutrition for the primary matched food. */
+        private final IngredientNutritionData nutrition;
+        /** Primary USDA record, if available. */
+        private final Long selectedId;
+        /** Equivalent record used only to fill missing portions. */
+        private final Long equivalentPortionId;
+
+        FoodSelection(
+                final IngredientNutritionData data, final Long primary,
+                final Long equivalent) {
+            this.nutrition = data;
+            this.selectedId = primary;
+            this.equivalentPortionId = equivalent;
+        }
     }
 }

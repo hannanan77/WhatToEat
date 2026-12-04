@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +34,17 @@ class UsdaFoodMatcherTest {
         assertEquals(0, matcher.findBestMatch(
                 "Gruyere", List.of("Gruyère, raw"))
                 .orElseThrow().getCandidateIndex());
+    }
+
+    @Test
+    void vocabularyAndUsdaRankingShareTheCanonicalFoodIdentity() {
+        final FoodOnVocabulary vocabulary = FoodOnVocabulary.INSTANCE;
+        final String identity = FoodTextNormalizer.identityKey("Coriander Leaves");
+        assertEquals("coriander leaf", identity);
+        assertTrue(vocabulary.contains(identity));
+        assertTrue(matcher.fallbackNames("Chopped Coriander Leaves").containsKey(identity));
+        assertEquals("ground ginger", FoodTextNormalizer.identityKey("Minced Ginger"));
+        assertEquals("fluid ounces us", FoodTextNormalizer.normalizeMeasure("Fluid-Ounces (US)"));
     }
 
     @Test

@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import use_case.view_nutrition.NutritionAccessException;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
 import use_case.view_nutrition.ViewNutritionOutputData;
+import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
 import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
@@ -42,13 +44,22 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
             rows.add(formatIngredientRow(ingredient));
         }
 
+        final boolean retryable = outputData.getIngredientBreakdown().stream()
+                .anyMatch(row -> row.getTemporaryIssue() != null);
+        final boolean accessDenied = retryable
+                && outputData.getIngredientBreakdown().stream().anyMatch(row ->
+                        NutritionAccessException.MESSAGE.equals(
+                                row.getTemporaryIssue()));
+        final String retryMessage = retryable
+                ? (accessDenied ? NutritionAccessException.MESSAGE + " " : "")
+                        + ViewNutritionViewModel.RETRY_LOOKUP_MESSAGE
+                : null;
         final String servings = formatServings(outputData);
-        final String statusMessage = createStatusMessage(outputData, dataAvailable);
+        final String statusMessage = createStatusMessage(
+                outputData, dataAvailable, retryMessage);
 
-        viewModel.setNutrition(outputData.getRequestId(), outputData.getRecipeName(), servings,
-                totalValues, perServingValues, rows, statusMessage,
-                outputData.isTotalComplete(), dataAvailable,
-                outputData.containsEstimates());
+        viewModel.setNutrition(outputData, servings, totalValues,
+                perServingValues, rows, statusMessage, retryMessage);
     }
 
     private String formatServings(ViewNutritionOutputData outputData) {
@@ -81,7 +92,7 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
             formatTableValue(values.getProteinG(), " g", estimated),
             formatTableValue(values.getCarbohydratesG(), " g", estimated),
             formatTableValue(values.getFatG(), " g", estimated),
-            formatStatus(ingredient)
+            formatStatusDetails(ingredient)
         };
     }
 
@@ -135,6 +146,19 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
         return value == null ? "N/A" : formatValue(value, unit, estimated, false);
     }
 
+    private String formatStatusDetails(final IngredientBreakdown ingredient) {
+        final StringBuilder status =
+                new StringBuilder(formatStatus(ingredient));
+        if (ingredient.getStatus() == DataStatus.NOT_AVAILABLE
+                && ingredient.getNote() != null) {
+            status.append(" — ").append(ingredient.getNote());
+        }
+        if (ingredient.getTemporaryIssue() != null) {
+            status.append(" — ").append(ingredient.getTemporaryIssue());
+        }
+        return status.toString();
+    }
+
     private String formatStatus(IngredientBreakdown ingredient) {
         switch (ingredient.getStatus()) {
             case AVAILABLE:
@@ -163,8 +187,9 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
         }
     }
 
-    private String createStatusMessage(ViewNutritionOutputData outputData,
-                                       boolean dataAvailable) {
+    private String createStatusMessage(
+            final ViewNutritionOutputData outputData,
+            final boolean dataAvailable, final String retryMessage) {
         final List<String> parts = new ArrayList<>();
         if (!dataAvailable) {
             parts.add("Nutrition is unavailable for this recipe; unavailable values "
@@ -207,6 +232,9 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
         }
         else if (outputData.getServingProvenance() == ServingProvenance.ESTIMATED) {
             parts.add("The serving count was estimated from recipe instructions.");
+        }
+        if (retryMessage != null) {
+            parts.add(retryMessage);
         }
         return String.join(" ", parts);
     }

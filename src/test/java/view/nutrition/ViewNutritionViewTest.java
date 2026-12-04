@@ -1,4 +1,4 @@
-package view;
+package view.nutrition;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,9 +17,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JButton;
@@ -39,9 +41,12 @@ import interface_adapter.view_nutrition.ViewNutritionController;
 import interface_adapter.view_nutrition.ViewNutritionPresenter;
 import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import use_case.view_nutrition.IngredientNutritionData;
 import use_case.view_nutrition.IngredientWeightLookup;
 import use_case.view_nutrition.IngredientWeightResolver;
+import use_case.view_nutrition.NutritionAccessException;
 import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ServingResolver;
 import use_case.view_nutrition.ViewNutritionInputData;
@@ -54,6 +59,51 @@ class ViewNutritionViewTest {
     private static final int MODAL_HEIGHT = 740;
     private static final ServingResolver SERVING_RESOLVER =
             new ServingResolver(recipeId -> false);
+
+    @Test
+    void aFailurePublishedDuringRenderingDoesNotMixTwoDisplayStates() throws Exception {
+        final ViewNutritionViewModel model = new ViewNutritionViewModel();
+        final ViewNutritionPresenter presenter = new ViewNutritionPresenter(model);
+        final ViewNutritionView view = onEventThread(() -> new ViewNutritionView(model));
+        final List<String> banners = new ArrayList<>();
+        final CountDownLatch errorRendered = new CountDownLatch(1);
+        final FutureTask<Void> publishError = new FutureTask<>(
+                () -> presenter.prepareFailView(0L, "Offline lookup failed."), null);
+
+        onEventThread(() -> {
+            final JTable table = component(view, "nutrition-ingredient-table", JTable.class);
+            table.getModel().addTableModelListener(event -> {
+                if (table.getRowCount() == 1 && !publishError.isDone()) {
+                    new Thread(publishError, "nutrition-test-publisher").start();
+                    try {
+                        publishError.get(5, TimeUnit.SECONDS);
+                    }
+                    catch (Exception exception) {
+                        throw new AssertionError(exception);
+                    }
+                }
+            });
+            final JLabel status = component(view, "nutrition-status-title", JLabel.class);
+            status.addPropertyChangeListener("text", event -> {
+                final String title = (String) event.getNewValue();
+                banners.add(title);
+                if (title.equals("Nutrition could not be loaded")) {
+                    errorRendered.countDown();
+                }
+            });
+            return null;
+        });
+
+        final FakeNutritionDataAccess dataAccess = partialDataAccess();
+        final ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, presenter, Runnable::run, Duration.ofSeconds(1),
+                SERVING_RESOLVER, new IngredientWeightResolver(dataAccess));
+        interactor.execute(new ViewNutritionInputData(partialRecipe()));
+
+        assertTrue(errorRendered.await(5, TimeUnit.SECONDS));
+        assertEquals(List.of("Partial Nutritional Estimate", "Nutrition could not be loaded"),
+                banners);
+    }
 
     @Test
     void completeNutritionHidesAllEstimateAndIncompleteUi() throws Exception {
@@ -108,7 +158,8 @@ class ViewNutritionViewTest {
 
         assertEquals("Available", table.getValueAt(0, 7));
         assertEquals("Estimated (weight)", table.getValueAt(1, 7));
-        assertEquals("Not Available", table.getValueAt(2, 7));
+        assertEquals("Not Available — No matching food was found for Missing Ingredient.",
+                table.getValueAt(2, 7));
         for (int column = 3; column <= 6; column++) {
             assertTrue(String.valueOf(table.getValueAt(1, column)).startsWith("~"));
             assertEquals("N/A", table.getValueAt(2, column));
@@ -172,6 +223,143 @@ class ViewNutritionViewTest {
     }
 
     @Test
+    void recoverableFailureShowsTheRowReasonAndRetryWithPartialTotals() throws Exception {
+        final FakeNutritionDataAccess dataAccess = partialDataAccess();
+        dataAccess.failedMatch = "Missing Ingredient";
+        final RenderedNutrition rendered = render(partialRecipe(), dataAccess);
+        final JTable table = component(rendered.view, "nutrition-ingredient-table", JTable.class);
+        final String tooltip = onEventThread(() -> ((JLabel) table.prepareRenderer(
+                table.getCellRenderer(2, 7), 2, 7)).getToolTipText());
+
+        assertEquals("Not Available — Nutrition lookup failed.", tooltip);
+        assertEquals("~200 kcal*", rendered.viewModel.getTotalValues()[0]);
+        assertTrue(rendered.viewModel.hasRetryableLookup());
+        assertFalse(rendered.viewModel.isError());
+        assertTrue(rendered.viewModel.getStatusMessage().contains("Select Retry"));
+        assertTrue(component(rendered.view, "nutrition-retry-button", JButton.class).isVisible());
+        assertTrue(component(rendered.view, "nutrition-status-message", JTextArea.class)
+                .getText().contains("Select Retry"));
+
+        dataAccess.failedMatch = null;
+        dataAccess.addNutrition("Missing Ingredient", completeNutrition());
+        final ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, new ViewNutritionPresenter(rendered.viewModel),
+                Runnable::run, Duration.ofSeconds(1), SERVING_RESOLVER,
+                new IngredientWeightResolver(dataAccess));
+        final ViewNutritionController controller = new ViewNutritionController(
+                interactor, rendered.viewModel, (task, onFailure) -> {
+                    task.run();
+                    return CompletableFuture.completedFuture(null);
+                });
+        onEventThread(() -> {
+            rendered.view.setViewNutritionController(controller);
+            component(rendered.view, "nutrition-retry-button", JButton.class).doClick(0);
+            return null;
+        });
+        assertTrue(rendered.viewModel.isTotalComplete());
+        assertFalse(rendered.viewModel.hasRetryableLookup());
+        assertFalse(component(rendered.view, "nutrition-retry-button", JButton.class).isVisible());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void accessDenialIsVisibleAndRetryRecoversAfterAccessReturns(boolean hasHealthyRow)
+            throws Exception {
+        final AtomicBoolean denied = new AtomicBoolean(true);
+        final NutritionDataAccessInterface dataAccess = name -> {
+            if (denied.get() && "Carrots".equals(name)) {
+                throw new NutritionAccessException();
+            }
+            return Optional.of(completeNutrition());
+        };
+        final Ingredient carrots = new Ingredient("Carrots", 100.0, "g");
+        final Recipe recipe = recipe(hasHealthyRow
+                ? List.of(new Ingredient("Rice", 100.0, "g"), carrots)
+                : List.of(carrots));
+        final ViewNutritionViewModel model = new ViewNutritionViewModel();
+        final ViewNutritionInteractor interactor = new ViewNutritionInteractor(
+                dataAccess, new ViewNutritionPresenter(model), Runnable::run,
+                Duration.ofSeconds(1), SERVING_RESOLVER,
+                new IngredientWeightResolver(new IngredientWeightLookup() { }));
+        final ViewNutritionController controller = new ViewNutritionController(
+                interactor, model, (task, onFailure) -> {
+                    task.run();
+                    return CompletableFuture.completedFuture(null);
+                });
+        onEventThread(() -> {
+            final ViewNutritionView view = new ViewNutritionView(model);
+            view.setViewNutritionController(controller);
+            view.setSelectedRecipe(recipe);
+            final List<Boolean> loading = new ArrayList<>();
+            model.addPropertyChangeListener(event -> loading.add(model.isLoading()));
+
+            view.requestNutrition();
+            final JButton retry = component(view, "nutrition-retry-button", JButton.class);
+            final JTextArea banner = component(view, "nutrition-status-message", JTextArea.class);
+            assertTrue(retry.isVisible());
+            assertEquals(!hasHealthyRow, model.isError());
+            assertEquals(hasHealthyRow, model.isDataAvailable());
+            assertEquals(hasHealthyRow, model.hasRetryableLookup());
+            assertTrue(banner.getText().contains("The nutrition service denied access."));
+            if (hasHealthyRow) {
+                assertEquals("100 kcal*", model.getTotalValues()[0]);
+                assertTrue(model.getIngredientRows().get(1)[7].contains("denied access"));
+            } else {
+                assertEquals("Not Available", model.getTotalValues()[0]);
+                assertTrue(model.getIngredientRows().isEmpty());
+            }
+
+            retry.doClick(0);
+            assertTrue(retry.isVisible());
+            assertTrue(banner.getText().contains("The nutrition service denied access."));
+
+            denied.set(false);
+            retry.doClick(0);
+            assertFalse(model.isError());
+            assertTrue(model.isTotalComplete());
+            assertFalse(model.hasRetryableLookup());
+            assertFalse(retry.isVisible());
+            assertEquals(List.of(true, false, true, false, true, false), loading);
+            return null;
+        });
+    }
+
+    @Test
+    void portionAccessDenialReportsTheReasonWhileKeepingVerifiedTotals() throws Exception {
+        final FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("Milk", completeNutrition()
+                .withPortionLookupFailure(NutritionAccessException.MESSAGE));
+        dataAccess.addEstimatedWeight("Milk", 200.0);
+        final RenderedNutrition rendered = render(recipe(List.of(
+                new Ingredient("Milk", 1.0, "cup"))), dataAccess);
+
+        assertTrue(rendered.viewModel.isTotalComplete());
+        assertEquals("200 kcal", rendered.viewModel.getTotalValues()[0]);
+        assertFalse(rendered.viewModel.isError());
+        assertTrue(rendered.viewModel.hasRetryableLookup());
+        assertTrue(component(rendered.view, "nutrition-status-message", JTextArea.class)
+                .getText().contains("The nutrition service denied access."));
+        assertTrue(component(rendered.view, "nutrition-retry-button", JButton.class).isVisible());
+    }
+
+    @Test
+    void completeFallbackShowsRetryWithoutMarkingTotalsIncomplete() throws Exception {
+        final FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
+        dataAccess.addNutrition("Milk", completeNutrition().withPortionLookupFailure());
+        dataAccess.addEstimatedWeight("Milk", 200.0);
+        final RenderedNutrition rendered = render(recipe(List.of(
+                new Ingredient("Milk", 1.0, "cup"))), dataAccess);
+        final JTable table = component(rendered.view, "nutrition-ingredient-table", JTable.class);
+
+        assertTrue(rendered.viewModel.isTotalComplete());
+        assertEquals("200 kcal", rendered.viewModel.getTotalValues()[0]);
+        assertEquals("Available — Some portion details could not be loaded.", table.getValueAt(0, 7));
+        assertEquals("Some portion details unavailable",
+                component(rendered.view, "nutrition-status-title", JLabel.class).getText());
+        assertTrue(component(rendered.view, "nutrition-retry-button", JButton.class).isVisible());
+    }
+
+    @Test
     void nonQuantitativeMeasurementsRemainReadableAndUnavailable() throws Exception {
         final List<Ingredient> ingredients = List.of(
                 new Ingredient("Salt", null, "to taste"),
@@ -186,13 +374,16 @@ class ViewNutritionViewTest {
 
         assertEquals("—", table.getValueAt(0, 1));
         assertEquals("to taste", table.getValueAt(0, 2));
-        assertEquals("Not Available", table.getValueAt(0, 7));
+        assertEquals("Not Available — No matching food was found for Salt.",
+                table.getValueAt(0, 7));
         assertEquals("—", table.getValueAt(1, 1));
         assertEquals("a pinch", table.getValueAt(1, 2));
-        assertEquals("Not Available", table.getValueAt(1, 7));
+        assertEquals("Not Available — No matching food was found for Pepper.",
+                table.getValueAt(1, 7));
         assertEquals("Unknown", table.getValueAt(2, 1));
         assertEquals("unspecified", table.getValueAt(2, 2));
-        assertEquals("Not Available", table.getValueAt(2, 7));
+        assertEquals("Not Available — Unknown seasoning has an unknown quantity.",
+                table.getValueAt(2, 7));
     }
 
     @Test
@@ -384,7 +575,7 @@ class ViewNutritionViewTest {
 
         assertEquals(20, largeTable.getRowCount());
         assertTrue(status.isVisible());
-        assertEquals("Not Available", largeTable.getValueAt(19, 7));
+        assertTrue(largeTable.getValueAt(19, 7).toString().startsWith("Not Available — "));
         assertTrue(largeScroll.isOpaque());
         assertTrue(largeScroll.getViewport().isOpaque());
         assertTrue(largeTable.isOpaque());
@@ -565,6 +756,7 @@ class ViewNutritionViewTest {
         private final Map<String, IngredientNutritionData> nutritionByName =
                 new HashMap<>();
         private final Map<String, Double> estimatedWeightByName = new HashMap<>();
+        private String failedMatch;
 
         private void addNutrition(String ingredientName,
                                   IngredientNutritionData nutrition) {
@@ -577,11 +769,15 @@ class ViewNutritionViewTest {
 
         @Override
         public Optional<IngredientNutritionData> findNutrition(String ingredientName) {
+            if (ingredientName.equals(failedMatch)) {
+                throw new IllegalStateException("Technical response details");
+            }
             return Optional.ofNullable(nutritionByName.get(key(ingredientName)));
         }
 
         @Override
-        public Optional<Double> estimateWeightInGrams(Ingredient ingredient) {
+        public Optional<Double> estimateWeightInGrams(
+                Ingredient ingredient, Optional<String> selectedFoodIdentity) {
             return Optional.ofNullable(estimatedWeightByName.get(
                     key(ingredient.getName())));
         }

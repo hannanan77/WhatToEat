@@ -1,4 +1,4 @@
-package app;
+package app.nutrition;
 
 import java.awt.Component;
 import java.awt.Window;
@@ -10,23 +10,24 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JFrame;
-import javax.swing.RootPaneContainer;
 import javax.swing.WindowConstants;
 
 import entity.Recipe;
-import data_access.UsdaNutritionDataAccess;
+import data_access.nutrition.UsdaNutritionDataAccess;
 import interface_adapter.view_nutrition.ViewNutritionController;
 import interface_adapter.view_nutrition.ViewNutritionPresenter;
 import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import use_case.recipe_library.OnlineRecipe;
+import use_case.view_nutrition.IngredientWeightLookup;
 import use_case.view_nutrition.IngredientWeightResolver;
+import use_case.view_nutrition.NutritionDataAccessInterface;
 import use_case.view_nutrition.ServingResolver;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInteractor;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
-import view.SwingNutritionTaskRunner;
-import view.ViewNutritionDialog;
-import view.ViewNutritionView;
+import view.nutrition.SwingNutritionTaskRunner;
+import view.nutrition.ViewNutritionDialog;
+import view.nutrition.ViewNutritionView;
 import view.recipe_library.RecipesPanel;
 
 /** Constructs and retains the dependencies for the View Nutrition use case. */
@@ -38,21 +39,35 @@ public final class NutritionAssembly {
     private static final int MAX_CONCURRENT_LOOKUPS = 3;
 
     private final ViewNutritionDialog dialog;
+    /** Coordinates the recipe selected by the user and the Nutrition modal. */
+    private final ViewNutritionController controller;
+    /** Runs ingredient lookups for this window until disposal. */
+    private final ExecutorService lookupExecutor;
 
     /** Creates one reusable Nutrition dependency graph for the supplied owner. */
     public NutritionAssembly(Window owner) {
-        final UsdaNutritionDataAccess nutritionDataAccess =
-                new UsdaNutritionDataAccess();
+        this(owner, new UsdaNutritionDataAccess());
+    }
+
+    private NutritionAssembly(final Window owner,
+                              final UsdaNutritionDataAccess dataAccess) {
+        this(owner, dataAccess, dataAccess, createLookupExecutor());
+    }
+
+    NutritionAssembly(final Window owner,
+                      final NutritionDataAccessInterface nutritionDataAccess,
+                      final IngredientWeightLookup weightLookup,
+                      final ExecutorService executor) {
+        this.lookupExecutor = executor;
         final ViewNutritionViewModel viewModel = new ViewNutritionViewModel();
         final ViewNutritionOutputBoundary presenter =
                 new ViewNutritionPresenter(viewModel);
-        final ExecutorService lookupExecutor = createLookupExecutor();
         final ViewNutritionInputBoundary interactor =
                 new ViewNutritionInteractor(nutritionDataAccess, presenter,
                         lookupExecutor, LOOKUP_TIMEOUT,
                         createServingResolver(),
-                        new IngredientWeightResolver(nutritionDataAccess));
-        final ViewNutritionController controller =
+                        new IngredientWeightResolver(weightLookup));
+        controller =
                 new ViewNutritionController(interactor, viewModel,
                         new SwingNutritionTaskRunner());
 
@@ -61,11 +76,23 @@ public final class NutritionAssembly {
         dialog = new ViewNutritionDialog(owner, view);
         shutDownLookupsOnClose(owner == null ? dialog : owner, lookupExecutor,
                 controller::cancelCurrentRequest);
-        if (owner instanceof RootPaneContainer) {
-            ((RootPaneContainer) owner).getRootPane().addPropertyChangeListener(
-                    RecipesPanel.NUTRITION_RECIPE_PROPERTY,
-                    event -> controller.prefetch((Recipe) event.getNewValue()));
-        }
+    }
+
+    /**
+     * Connects the recipe panel's selection and open actions to Nutrition.
+     * @param panel the recipe panel hosted by this assembly's owner
+     */
+    public void connectTo(final RecipesPanel panel) {
+        panel.setRecipeSelectionAction(recipe -> {
+            if (!lookupExecutor.isShutdown()) {
+                controller.prefetch(recipe);
+            }
+        });
+        panel.setRecipeSelectionClearedAction(() ->
+                controller.selectionChanged(panel.getSelectedRecipeId()));
+        panel.setRecipeSelectionFailedAction(
+                message -> controller.prefetch(null));
+        panel.setViewNutritionAction(this::showForRecipe);
     }
 
     static ServingResolver createServingResolver() {

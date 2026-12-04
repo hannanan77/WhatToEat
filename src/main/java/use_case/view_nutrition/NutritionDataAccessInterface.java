@@ -24,7 +24,8 @@ public interface NutritionDataAccessInterface {
      * Portion data is best effort. The default returns the ordinary lookup
      * result, which may already include documented portions. If portion lookup
      * is unavailable, implementations may return the verified nutrition and
-     * any portion data already obtained.
+     * any portion data already obtained, marked with
+     * {@link IngredientNutritionData#isPortionLookupFailed()}.
      * @param ingredientName non-blank food name
      * @param requestedUnits canonical portion units, possibly an empty set
      * @return matched nutrition and available portions, or empty if unmatched

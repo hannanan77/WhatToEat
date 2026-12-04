@@ -1,4 +1,4 @@
-package app;
+package app.nutrition;
 
 import java.awt.BorderLayout;
 import java.util.List;
@@ -22,25 +22,18 @@ public final class LiveNutritionPreview {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(LiveNutritionPreview::showPreview);
+        SwingUtilities.invokeLater(() -> createPreview().setVisible(true));
     }
 
-    private static void showPreview() {
+    static JFrame createPreview() {
         final JFrame frame = new JFrame("WhatToEat - Live USDA Nutrition");
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
 
         final NutritionAssembly nutritionAssembly = new NutritionAssembly(frame);
         final JButton openButton = new JButton("Open Live Nutrition");
-        final JLabel statusLabel = new JLabel(" ", SwingConstants.CENTER);
-        final boolean apiKeyConfigured = isApiKeyConfigured();
-        if (!apiKeyConfigured) {
-            openButton.setEnabled(false);
-            statusLabel.setText(
-                    "USDA_API_KEY is missing. Configure it in this IntelliJ Run Configuration.");
-        }
-        else {
-            statusLabel.setText("USDA_API_KEY is configured for this process.");
-        }
+        final JLabel statusLabel = new JLabel(
+                "Uses the USDA proxy. No personal API key is required.",
+                SwingConstants.CENTER);
 
         openButton.addActionListener(event -> nutritionAssembly.showForRecipe(
                 createLiveRecipe(), openButton));
@@ -52,12 +45,7 @@ public final class LiveNutritionPreview {
         frame.setContentPane(content);
         frame.setSize(560, 200);
         frame.setLocationRelativeTo(null);
-        frame.setVisible(true);
-    }
-
-    private static boolean isApiKeyConfigured() {
-        final String apiKey = System.getenv("USDA_API_KEY");
-        return apiKey != null && !apiKey.isBlank();
+        return frame;
     }
 
     private static Recipe createLiveRecipe() {

@@ -1,4 +1,4 @@
-package data_access;
+package data_access.nutrition;
 
 import java.io.ByteArrayInputStream;
 import java.io.UncheckedIOException;

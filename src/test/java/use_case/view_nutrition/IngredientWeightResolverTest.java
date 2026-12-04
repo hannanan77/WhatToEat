@@ -283,7 +283,8 @@ class IngredientWeightResolverTest {
         private Integer servings;
 
         @Override
-        public Optional<Double> estimateWeightInGrams(Ingredient ingredient) {
+        public Optional<Double> estimateWeightInGrams(
+                Ingredient ingredient, Optional<String> selectedFoodIdentity) {
             referenceIngredient = ingredient;
             return Optional.ofNullable(weight);
         }

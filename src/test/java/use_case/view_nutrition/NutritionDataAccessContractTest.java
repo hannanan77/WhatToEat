@@ -21,7 +21,8 @@ class NutritionDataAccessContractTest {
     void defaultLookupsPreserveTheMatchedFoodAndItsClassification(boolean seasoning) {
         IngredientNutritionData matched = new IngredientNutritionData(
                 20.0, null, 2.0, 0.0, false, null,
-                Map.of("tsp", 4.0), seasoning);
+                Map.of(), seasoning).withLookupDetails(
+                Map.of("tsp", 4.0), null, "provider:pepper");
         NutritionDataAccessInterface lookup = name -> {
             assertEquals("pepper", name);
             return Optional.of(matched);
@@ -33,6 +34,7 @@ class NutritionDataAccessContractTest {
                 "pepper", Set.of("tsp")).orElseThrow();
         assertSame(matched, fallback);
         assertEquals(seasoning, fallback.isSeasoning());
+        assertEquals(Optional.of("provider:pepper"), fallback.getSelectedFoodIdentity());
         assertEquals(4.0, fallback.getPortionWeightG("tsp").orElseThrow());
         assertTrue(fallback.getPortionWeightG("tbsp").isEmpty());
     }
@@ -79,7 +81,7 @@ class NutritionDataAccessContractTest {
         IngredientWeightLookup references = new IngredientWeightLookup() { };
         Ingredient pepper = new Ingredient("pepper", 2.0, "tsp");
 
-        assertTrue(references.estimateWeightInGrams(pepper).isEmpty());
+        assertTrue(references.estimateWeightInGrams(pepper, Optional.empty()).isEmpty());
         assertTrue(references.findRecipePortion("recipe-id", pepper, null).isEmpty());
     }
 }

@@ -23,12 +23,16 @@ public interface IngredientWeightLookup {
 
     /**
      * Estimates grams from a documented weight for the given food and unit.
+     * Use the selected record reference first when one is available, then
+     * fall back to the food name.
      * @param ingredient food and measurement with a known positive amount
+     * @param selectedFoodIdentity identity from this nutrition result, if any
      * @return positive finite total grams, or empty if no reference applies
      * @throws RuntimeException if a lookup error prevents a valid result
      */
     default Optional<Double> estimateWeightInGrams(
-            final Ingredient ingredient) {
+            final Ingredient ingredient,
+            final Optional<String> selectedFoodIdentity) {
         return Optional.empty();
     }
 }

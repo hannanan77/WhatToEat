@@ -1,8 +1,10 @@
 package interface_adapter.view_nutrition;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Future;
 
+import entity.Ingredient;
 import entity.Recipe;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInputData;
@@ -19,7 +21,8 @@ public class ViewNutritionController {
     private final BackgroundTaskRunner taskRunner;
     /** Current task handle, used only to request cancellation. */
     private Future<?> currentTask;
-    private Recipe prefetchedRecipe;
+    /** Latest resolved recipe snapshot used by the current request. */
+    private Recipe requestedRecipe;
     private boolean dialogRequestActive;
 
     /**
@@ -39,29 +42,65 @@ public class ViewNutritionController {
 
     /** Starts the lookup for the resolved recipe while its details are open. */
     public synchronized void prefetch(Recipe selectedRecipe) {
-        if (dialogRequestActive || selectedRecipe == prefetchedRecipe) {
-            return;
+        if (!dialogRequestActive && !hasSameRecipe(selectedRecipe)) {
+            if (selectedRecipe == null) {
+                cancelCurrentRequest();
+            } else {
+                startRequest(selectedRecipe);
+            }
         }
-        if (selectedRecipe == null) {
+    }
+
+    /**
+     * Invalidates prefetch when the user moves to a different selection.
+     * A reselected recipe is checked once its new snapshot is resolved.
+     * @param selectedId selected card ID, or null if the selection was cleared
+     */
+    public synchronized void selectionChanged(final String selectedId) {
+        if (!dialogRequestActive && requestedRecipe != null
+                && !requestedRecipe.getId().equals(selectedId)) {
             cancelCurrentRequest();
-        }
-        else {
-            prefetchedRecipe = selectedRecipe;
-            startRequest(selectedRecipe);
         }
     }
 
     public synchronized void execute(Recipe selectedRecipe) {
+        final boolean reuse = !dialogRequestActive && selectedRecipe != null
+                && hasSameRecipe(selectedRecipe) && !viewModel.isError();
         dialogRequestActive = true;
-        final boolean reusePrefetch = selectedRecipe != null
-                && selectedRecipe == prefetchedRecipe && !viewModel.isError();
-        prefetchedRecipe = null;
-        if (reusePrefetch) {
+        if (reuse) {
             viewModel.notifyStateChanged();
         }
         else {
             startRequest(selectedRecipe);
         }
+    }
+
+    private boolean hasSameRecipe(final Recipe selected) {
+        final Recipe current = requestedRecipe;
+        return current == selected || current != null && selected != null
+                && current.getId().equals(selected.getId())
+                && current.getName().equals(selected.getName())
+                && Objects.equals(current.getServings(), selected.getServings())
+                && current.getInstructions().equals(selected.getInstructions())
+                && sameIngredients(current.getIngredients(),
+                selected.getIngredients());
+    }
+
+    private static boolean sameIngredients(
+            final List<Ingredient> first, final List<Ingredient> second) {
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int index = 0; index < first.size(); index++) {
+            final Ingredient left = first.get(index);
+            final Ingredient right = second.get(index);
+            if (!left.getName().equals(right.getName())
+                    || !Objects.equals(left.getQuantity(), right.getQuantity())
+                    || !Objects.equals(left.getUnit(), right.getUnit())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void startRequest(Recipe selectedRecipe) {
@@ -72,6 +111,7 @@ public class ViewNutritionController {
                 ? "No recipe selected" : selectedRecipe.getName();
         final Integer servings = selectedRecipe == null
                 ? null : selectedRecipe.getServings();
+        requestedRecipe = selectedRecipe;
         viewModel.setLoading(requestId, recipeName, servings);
         cancelTask();
 
@@ -81,9 +121,21 @@ public class ViewNutritionController {
                         "Nutrition information could not be retrieved."));
     }
 
-    /** Stops waiting and invalidates results for the closed dialog. */
+    /** Stops waiting and retains a settled result for the same selection. */
+    public synchronized void closeDialog() {
+        if (!viewModel.canKeepCompletedResult()) {
+            requestedRecipe = null;
+        }
+        invalidateRequest();
+    }
+
+    /** Stops waiting and discards the current recipe snapshot. */
     public synchronized void cancelCurrentRequest() {
-        prefetchedRecipe = null;
+        requestedRecipe = null;
+        invalidateRequest();
+    }
+
+    private void invalidateRequest() {
         dialogRequestActive = false;
         viewModel.invalidateRequest(++requestSequence);
         cancelTask();

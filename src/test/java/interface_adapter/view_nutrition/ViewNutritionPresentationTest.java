@@ -21,9 +21,28 @@ import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
 import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
-import view.SwingNutritionTaskRunner;
+import view.nutrition.SwingNutritionTaskRunner;
 
 class ViewNutritionPresentationTest {
+
+    @Test
+    void displaySnapshotKeepsItsValuesAfterAnotherResultIsPublished() {
+        final ViewNutritionViewModel viewModel = new ViewNutritionViewModel();
+        final ViewNutritionPresenter presenter = new ViewNutritionPresenter(viewModel);
+        presenter.prepareSuccessView(sampleOutput());
+        final ViewNutritionViewModel.DisplayState previous = viewModel.snapshot();
+        final String calories = previous.getTotalValues()[0];
+        previous.getTotalValues()[0] = "Changed copy";
+        previous.getIngredientRows().get(0)[0] = "Changed copy";
+
+        presenter.prepareFailView(0L, "Offline lookup failed.");
+
+        assertTrue(viewModel.snapshot().isError());
+        assertFalse(previous.isError());
+        assertTrue(previous.containsEstimates());
+        assertEquals(calories, previous.getTotalValues()[0]);
+        assertEquals("Olive Oil", previous.getIngredientRows().get(0)[0]);
+    }
 
     @Test
     void presenterKeepsQuantityAndUnitInSeparateColumns() {
@@ -85,6 +104,9 @@ class ViewNutritionPresentationTest {
         assertEquals("600 kcal*", viewModel.getTotalValues()[0]);
         assertEquals("~100 kcal*", viewModel.getPerServingValues()[0]);
         assertEquals("Not Available", viewModel.getPerServingValues()[2]);
+        assertEquals("Not Available — Some nutrient values are unavailable for Pasta.",
+                viewModel.getIngredientRows().get(0)[7]);
+        assertFalse(viewModel.hasRetryableLookup());
     }
 
     @Test
