@@ -24,10 +24,22 @@ public class TheMealDbGateway implements OnlineRecipeGateway {
     static final String LOOKUP_URL =
             "https://www.themealdb.com/api/json/v1/1/lookup.php?i=";
 
+    private final String searchUrl;
+    private final String lookupUrl;
+
+    public TheMealDbGateway() {
+        this(SEARCH_URL, LOOKUP_URL);
+    }
+
+    TheMealDbGateway(String searchUrl, String lookupUrl) {
+        this.searchUrl = searchUrl;
+        this.lookupUrl = lookupUrl;
+    }
+
     @Override
     public List<OnlineRecipe> searchByName(String name) throws IOException {
         String encoded = URLEncoder.encode(name, StandardCharsets.UTF_8);
-        return TheMealDbRecipeMapper.mapSearchResponse(get(SEARCH_URL + encoded));
+        return TheMealDbRecipeMapper.mapSearchResponse(get(searchUrl + encoded));
     }
 
     @Override
@@ -35,7 +47,7 @@ public class TheMealDbGateway implements OnlineRecipeGateway {
         if (mealId == null || !mealId.matches("\\d+")) {
             return Optional.empty();
         }
-        return TheMealDbRecipeMapper.mapLookupResponse(get(LOOKUP_URL + mealId));
+        return TheMealDbRecipeMapper.mapLookupResponse(get(lookupUrl + mealId));
     }
 
     private String get(String url) throws IOException {

@@ -42,6 +42,33 @@ class ResolveSelectedRecipeInteractorTest {
     }
 
     @Test
+    void blankSelectionFailsWithoutAGatewayCall() {
+        FakeGateway gateway = new FakeGateway();
+        Result missing = new ResolveSelectedRecipeInteractor(new MemoryLibrary(), gateway)
+                .resolve(null, null);
+        assertEquals(ResolveSelectedRecipeInteractor.MISSING_SELECTION, missing.getError());
+        Result blank = new ResolveSelectedRecipeInteractor(new MemoryLibrary(), gateway)
+                .resolve("  ", null);
+        assertEquals(ResolveSelectedRecipeInteractor.MISSING_SELECTION, blank.getError());
+        assertEquals(0, gateway.lookups);
+    }
+
+    @Test
+    void aLibraryRowWithoutARecipeIsTreatedAsMissing() {
+        MemoryLibrary library = new MemoryLibrary();
+        library.records.put("empty", new RecipeLibraryRecord(null, null, null, null, null));
+        Result saved = new ResolveSelectedRecipeInteractor(library, new FakeGateway())
+                .resolve("empty", null);
+        assertEquals(ResolveSelectedRecipeInteractor.SAVED_MISSING, saved.getError());
+
+        library.records.put(OnlineRecipe.idForMeal("9"),
+                new RecipeLibraryRecord(null, null, "9", null, null));
+        Result online = new ResolveSelectedRecipeInteractor(library, new FakeGateway())
+                .resolve("themealdb-9", "9");
+        assertEquals(ResolveSelectedRecipeInteractor.ONLINE_MISSING, online.getError());
+    }
+
+    @Test
     void missingSavedRecipeFails() {
         Result result = new ResolveSelectedRecipeInteractor(new MemoryLibrary(), new FakeGateway())
                 .resolve("missing", "  ");

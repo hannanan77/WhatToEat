@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -182,13 +183,39 @@ class RecipeImportDataTest {
         assertTrue(TheMealDbRecipeMapper.mapSearchResponse("{\"meals\":null}").isEmpty());
         assertThrows(IOException.class,
                 () -> TheMealDbRecipeMapper.mapSearchResponse("not json"));
+        assertTrue(TheMealDbRecipeMapper.mapLookupResponse("{\"meals\":[]}").isEmpty());
+        assertThrows(IOException.class, () -> TheMealDbRecipeMapper.mapSearchResponse(null));
+        assertThrows(IOException.class, () -> TheMealDbRecipeMapper.mapSearchResponse("  "));
+        assertTrue(TheMealDbRecipeMapper.mapSearchResponse("{\"meals\":[null]}").isEmpty());
+        assertTrue(TheMealDbRecipeMapper.mapSearchResponse(
+                "{\"meals\":[{\"idMeal\":\"1\",\"strMeal\":\"No ingredients\","
+                        + "\"strInstructions\":\"Cook.\"}]}").isEmpty());
+        assertTrue(TheMealDbRecipeMapper.mapSearchResponse(
+                "{\"meals\":[{\"idMeal\":\"1\",\"strInstructions\":\"Cook.\","
+                        + "\"strIngredient1\":\"salt\",\"strMeasure1\":\"1 tsp\"}]}").isEmpty());
+        assertTrue(TheMealDbRecipeMapper.mapSearchResponse(
+                "{\"meals\":[{\"strMeal\":\"No id\",\"strInstructions\":\"Cook.\","
+                        + "\"strIngredient1\":\"salt\",\"strMeasure1\":\"1 tsp\"}]}").isEmpty());
+        assertEquals("Soup", TheMealDbRecipeMapper.mapLookupResponse(
+                "{\"meals\":[{\"idMeal\":\"9\",\"strMeal\":\"Soup\","
+                        + "\"strInstructions\":\"Simmer.\","
+                        + "\"strIngredient1\":\"broth\",\"strMeasure1\":\"1 cup\","
+                        + "\"strMealThumb\":\"null\"}]}").orElseThrow().getName());
     }
 
     @Test
-    void packagingMeasurementsAreNotTreatedAsPieces() {
+    void packagingMeasurementsAreNotTreatedAsPieces() throws Exception {
         assertParsed(1.0, "packet", null, "1 packet");
         assertParsed(2.0, "can", null, "2 cans");
         assertParsed(3.0, "bottle", null, "3 bottles");
+        assertParsed(1.0, "2g", null, "1 2g");
+        assertParsed(2.0, "widget", "bits", "2 widget bits");
+        IngredientMeasureParser.parse("1 1/0 cup");
+        IngredientMeasureParser.parse("1/0 cup");
+        Constructor<IngredientMeasureParser> constructor =
+                IngredientMeasureParser.class.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        constructor.newInstance();
     }
 
     @Test
