@@ -56,6 +56,29 @@ class RecipesPanelCoverageTest {
     }
 
     @Test
+    void statusUpdatesDoNotRestoreRemovedCards() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            RecipesPanel panel = layout(new RecipesPanel());
+            RecipeBrowserViewModel viewModel = new RecipeBrowserViewModel();
+            panel.bind(viewModel);
+            viewModel.setRecipes(List.of(recipe("oats", "Morning oats", "Breakfast", 1, null,
+                    List.of(), List.of())), "1 saved recipe.");
+            panel.setRecipes(List.of());
+            assertNull(find(panel, "recipe-card-oats"));
+
+            viewModel.setStatus("Could not delete the recipe.");
+
+            assertEquals("Could not delete the recipe.", label(panel, "recipes-status").getText());
+            assertNull(find(panel, "recipe-card-oats"));
+
+            viewModel.setRecipes(List.of(recipe("oats", "Morning oats", "Breakfast", 1, null,
+                    List.of(), List.of())), "Could not delete the recipe.");
+            assertEquals("Could not delete the recipe.", label(panel, "recipes-status").getText());
+            assertNotNull(find(panel, "recipe-card-oats"));
+        });
+    }
+
+    @Test
     void bindSearchButtonsAndEmptyContentCoverThePublicSurface() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             RecipesPanel panel = layout(new RecipesPanel());

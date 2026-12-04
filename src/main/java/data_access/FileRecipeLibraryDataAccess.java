@@ -99,6 +99,7 @@ public class FileRecipeLibraryDataAccess implements
         return false;
     }
 
+    @Override
     public synchronized void delete(String recipeId) throws IOException {
         List<JSONObject> recipes = readObjects();
         if (recipes.removeIf(recipe -> recipeId.equals(recipe.optString("id")))) {

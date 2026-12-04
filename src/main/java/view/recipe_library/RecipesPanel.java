@@ -170,7 +170,9 @@ public class RecipesPanel extends JPanel {
     public void bind(RecipeBrowserViewModel viewModel) {
         viewModel.addPropertyChangeListener(event -> {
             setStatusMessage(viewModel.getStatus());
-            setRecipes(viewModel.getRecipes());
+            if (!"status".equals(event.getPropertyName())) {
+                setRecipes(viewModel.getRecipes());
+            }
         });
         setStatusMessage(viewModel.getStatus());
         setRecipes(viewModel.getRecipes());

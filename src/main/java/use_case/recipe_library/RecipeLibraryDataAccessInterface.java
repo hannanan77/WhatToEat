@@ -26,4 +26,9 @@ public interface RecipeLibraryDataAccessInterface {
                       String sourceId,
                       String category,
                       String attribution) throws IOException, DuplicateRecipeException;
+
+    /**
+     * Removes a saved recipe. Missing ids are ignored.
+     */
+    void delete(String recipeId) throws IOException;
 }

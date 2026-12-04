@@ -206,6 +206,11 @@ class ResolveSelectedRecipeInteractorTest {
                 throws IOException, DuplicateRecipeException {
             saves++;
         }
+
+        @Override
+        public void delete(String recipeId) {
+            records.remove(recipeId);
+        }
     }
 
     private static final class FakeGateway implements OnlineRecipeGateway {
