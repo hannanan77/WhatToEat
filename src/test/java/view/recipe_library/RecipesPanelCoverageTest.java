@@ -114,6 +114,17 @@ class RecipesPanelCoverageTest {
             panel.setRecipeSelectionFailedAction(null);
             ((JButton) find(panel, "recipes-search-online")).doClick();
             ((JButton) find(panel, "recipes-show-collection")).doClick();
+            panel.setRecipes(List.of(online("52771")));
+            click(find(panel, "recipe-card-themealdb-52771"));
+            ((JButton) find(panel, "recipe-import-button")).doClick();
+            panel.setRecipeResolver((recipeId, mealId, onSuccess, onFailure) ->
+                    onSuccess.accept(new Recipe("themealdb-52771", "Penne",
+                            List.of(new Ingredient("pasta", 1.0, "lb")),
+                            List.of("Boil."), null, 1)));
+            click(find(panel, "recipe-card-themealdb-52771"));
+            panel.setRecipeResolver((recipeId, mealId, onSuccess, onFailure) ->
+                    onFailure.accept("  "));
+            click(find(panel, "recipe-card-themealdb-52771"));
 
             for (DocumentListener listener
                     : ((javax.swing.text.AbstractDocument) search.getDocument())

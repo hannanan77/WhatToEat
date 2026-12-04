@@ -33,6 +33,20 @@ class DeleteRecipePresenterTest {
     }
 
     @Test
+    void updatesRunImmediatelyOnTheEventDispatchThread() throws Exception {
+        RecipeBrowserViewModel viewModel = new RecipeBrowserViewModel();
+        AtomicBoolean refreshed = new AtomicBoolean();
+        DeleteRecipePresenter presenter = new DeleteRecipePresenter(viewModel, onLoaded -> {
+            refreshed.set(true);
+            onLoaded.run();
+        });
+        SwingUtilities.invokeAndWait(() -> presenter.prepareSuccessView(new DeleteRecipeOutputData("oats")));
+        SwingUtilities.invokeAndWait(() -> presenter.prepareFailView("Could not delete the recipe."));
+        assertTrue(refreshed.get());
+        assertEquals("Could not delete the recipe.", viewModel.getStatus());
+    }
+
+    @Test
     void failureRestoresTheSnapshotWhenReloadAlsoFails() throws Exception {
         RecipeBrowserViewModel viewModel = new RecipeBrowserViewModel();
         RecipeDisplayData oats = savedOats();

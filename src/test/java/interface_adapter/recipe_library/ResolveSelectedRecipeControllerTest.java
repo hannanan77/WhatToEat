@@ -77,6 +77,26 @@ class ResolveSelectedRecipeControllerTest {
         assertTrue(onEdt.get());
     }
 
+    @Test
+    void unexpectedWorkerFailuresAreReported() throws Exception {
+        ResolveSelectedRecipeInteractor exploding = new ResolveSelectedRecipeInteractor(
+                libraryWith(null), unusedGateway()) {
+            @Override
+            public Result resolve(String recipeId, String externalMealId) {
+                throw new IllegalStateException("boom");
+            }
+        };
+        ResolveSelectedRecipeController controller = new ResolveSelectedRecipeController(exploding);
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<String> failure = new AtomicReference<>();
+        controller.resolve("oats", null, recipe -> latch.countDown(), message -> {
+            failure.set(message);
+            latch.countDown();
+        });
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        assertEquals("The recipe could not be loaded.", failure.get());
+    }
+
     private static RecipeLibraryDataAccessInterface libraryWith(Recipe recipe) {
         return new RecipeLibraryDataAccessInterface() {
             @Override
