@@ -41,6 +41,11 @@ public class WeeklyMealPlanPresenter
     }
 
     @Override
+    public void prepareLoadFailure(String errorMessage) {
+        viewModel.showLoadFailure(errorMessage);
+    }
+
+    @Override
     public void prepareFailView(String errorMessage) {
         viewModel.showError(errorMessage);
     }

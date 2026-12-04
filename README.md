@@ -122,7 +122,8 @@ As a user, I want to assign recipes to meals throughout the week so that I can o
 
 - The user can add, hide, restore, reschedule, or delete a week. Hiding retains assignments. Deleting a week asks for confirmation.
 - Moving a week keeps assignments on their relative days. A destination with an existing saved plan is rejected.
-- If a plan cannot be loaded or saved, the planner displays a message about the failure.
+- If a change cannot be saved, the planner keeps the previously saved assignments and lets the user try again.
+- If an existing plan cannot be loaded, the planner blocks edits and saving until the user successfully retries loading. A week with no saved file opens as an empty plan.
 
 See the [Weekly Meal Planner design](docs/weekly-meal-planner.md) for the dependency and sequence diagrams.
 

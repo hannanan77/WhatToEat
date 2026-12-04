@@ -84,6 +84,8 @@ public class WeeklyMealPlanView extends JPanel {
     private final Map<LocalDate, JButton> dayHeaders = new LinkedHashMap<>();
     private final JPanel calendar = new JPanel(new GridLayout(4, DAYS + 1, 8, 8));
     private final JLabel planned = label("", BOLD_TEXT, 13);
+    private final JButton clear = new ThemeButton("Clear Week", false);
+    private final JButton retryLoad = new ThemeButton("Retry Load", false);
     private final JLabel status = label(" ", PLAIN_TEXT, 13);
     private final WeeklyMealPlanController controller;
     private final WeeklyMealPlanViewModel viewModel;
@@ -173,7 +175,6 @@ public class WeeklyMealPlanView extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, UiTheme.SPACE_SM, 0));
         actions.setAlignmentX(LEFT_ALIGNMENT);
         actions.setOpaque(false);
-        JButton clear = new ThemeButton("Clear Week", false);
         clear.addActionListener(event -> {
             if (JOptionPane.showConfirmDialog(this, "Clear all meals for this week?",
                     "Clear Week", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
@@ -182,6 +183,8 @@ public class WeeklyMealPlanView extends JPanel {
         });
         JButton export = new ThemeButton("Export PDF", false);
         export.addActionListener(event -> exportPdf());
+        retryLoad.addActionListener(event -> controller.loadPlan());
+        actions.add(retryLoad);
         actions.add(clear);
         actions.add(export);
         actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, actions.getPreferredSize().height));
@@ -243,6 +246,8 @@ public class WeeklyMealPlanView extends JPanel {
     }
 
     private void refresh() {
+        clear.setEnabled(!viewModel.hasLoadFailed());
+        retryLoad.setVisible(viewModel.hasLoadFailed());
         List<MealPlanEntry> assignments = viewModel.getAssignments();
         calendar.removeAll();
         dayHeaders.clear();
@@ -331,6 +336,7 @@ public class WeeklyMealPlanView extends JPanel {
             slot.add(title, BorderLayout.CENTER);
         }
         JButton choose = button(assigned ? "Replace" : "+ Add Recipe", MINT, FOREST);
+        choose.setEnabled(!viewModel.hasLoadFailed());
         choose.getAccessibleContext().setAccessibleName(
                 choose.getText() + " for " + DAY.format(date) + " " + meal);
         choose.addActionListener(event -> {
