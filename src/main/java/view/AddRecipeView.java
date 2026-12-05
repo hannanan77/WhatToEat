@@ -4,6 +4,7 @@ import view.components.ThemeButton;
 import view.components.ThemeCard;
 import view.components.ThemeParagraph;
 import view.components.UiComponents;
+import view.components.RoundedBorder;
 
 import interface_adapter.add_recipe.AddRecipeController;
 import interface_adapter.add_recipe.AddRecipeViewModel;
@@ -33,7 +34,8 @@ public class AddRecipeView extends JPanel {
     private final JTextField nameField = new JTextField();
     private final JTextField imageUrlField = new JTextField();
     private final JTextField ingredientNameField = new JTextField();
-    private final JTextArea instructionsArea = new JTextArea(6, 30);
+    private final InstructionEditorPanel instructionsEditor =
+        new InstructionEditorPanel();
     private final JSpinner servingsSpinner = new JSpinner(
             new SpinnerNumberModel(1, 1, Integer.MAX_VALUE, 1));
     private final JSpinner quantitySpinner = new JSpinner(
@@ -262,19 +264,27 @@ public class AddRecipeView extends JPanel {
 
     private JPanel createInstructionsPanel() {
         JPanel body = panel(new BorderLayout(0, UiTheme.SPACE_MD));
-        body.add(text("Enter one cooking step per line."), BorderLayout.NORTH);
-        instructionsArea.setFont(UiTheme.BODY_FONT);
-        instructionsArea.setForeground(UiTheme.TEXT_PRIMARY);
-        instructionsArea.setBackground(UiTheme.SURFACE);
-        instructionsArea.setCaretColor(UiTheme.SECONDARY);
-        instructionsArea.setLineWrap(true);
-        instructionsArea.setWrapStyleWord(true);
-        instructionsArea.setBorder(new EmptyBorder(UiTheme.INPUT_PADDING_Y, UiTheme.INPUT_PADDING_X,
-                UiTheme.INPUT_PADDING_Y, UiTheme.INPUT_PADDING_X));
-        JScrollPane scroll = scrollPane(instructionsArea);
-        instructionsScroll = scroll;
-        scroll.setPreferredSize(new Dimension(400, 180));
-        body.add(scroll, BorderLayout.CENTER);
+        body.add(text(
+                "Enter one cooking step per box. Undo reverses adding or deleting a step."),
+            BorderLayout.NORTH);
+
+        FormContent content = new FormContent();
+        content.setLayout(new BorderLayout());
+        content.setOpaque(false);
+        content.setBorder(new EmptyBorder(
+            UiTheme.SPACE_SM, UiTheme.SPACE_SM,
+            UiTheme.SPACE_SM, UiTheme.SPACE_SM));
+        content.add(instructionsEditor, BorderLayout.NORTH);
+
+        instructionsScroll = scrollPane(content);
+        instructionsScroll.setBorder(new RoundedBorder(
+            UiTheme.SPACE_SM,
+            UiTheme.SPACE_SM));
+        instructionsScroll.setPreferredSize(new Dimension(400, 300));
+        instructionsScroll.setHorizontalScrollBarPolicy(
+            JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+
+        body.add(instructionsScroll, BorderLayout.CENTER);
         return card("Instructions", body);
     }
 
@@ -491,10 +501,12 @@ public class AddRecipeView extends JPanel {
             errors.add("Add at least one ingredient.");
             if (first == null) { first = ingredientNameField; }
         }
-        if (instructionsArea.getText().isBlank()) {
+        if (instructionsEditor.getSteps().stream().allMatch(String::isBlank)) {
             markError(instructionsScroll, "Enter at least one cooking step.");
             errors.add("Enter at least one cooking step.");
-            if (first == null) { first = instructionsArea; }
+            if (first == null) {
+                first = instructionsEditor.getFirstTextField();
+            }
         }
         String imageLocation = imageUrlField.getText().trim();
         if (!imageLocation.isEmpty()) {
@@ -521,7 +533,10 @@ public class AddRecipeView extends JPanel {
         }
         // Snapshot every Swing value on the EDT before running file I/O in the worker.
         String name = nameField.getText();
-        String instructions = instructionsArea.getText();
+        String instructions = instructionsEditor.getSteps().stream()
+            .map(step -> step.replaceAll("\\R", " ").trim())
+            .filter(step -> !step.isEmpty())
+            .collect(java.util.stream.Collectors.joining("\n"));
         Integer servings = ((Number) servingsSpinner.getValue()).intValue();
         AddRecipeController activeController = controller;
         setSaving(true);
@@ -557,7 +572,7 @@ public class AddRecipeView extends JPanel {
 
         clearImage();
 
-        instructionsArea.setText("");
+        instructionsEditor.reset();
 
         ingredientNameField.setText("");
         ingredientTableModel.setRowCount(0);
@@ -652,7 +667,8 @@ public class AddRecipeView extends JPanel {
         clearWhenEdited(nameField, nameField);
         clearWhenEdited(ingredientNameField, ingredientNameField);
         clearWhenEdited(imageUrlField, imageUrlField);
-        clearWhenEdited(instructionsArea, instructionsScroll);
+        instructionsEditor.setChangeListener(
+            () -> clearError(instructionsScroll));
         clearWhenEdited(((JSpinner.DefaultEditor) servingsSpinner.getEditor()).getTextField(), servingsSpinner);
         clearWhenEdited(((JSpinner.DefaultEditor) quantitySpinner.getEditor()).getTextField(), quantitySpinner);
         clearWhenEdited((JTextField) unitComboBox.getEditor().getEditorComponent(), unitComboBox);
@@ -674,12 +690,16 @@ public class AddRecipeView extends JPanel {
             saveButton.setText("Saving...");
         }
         else {
-            for (java.util.Map.Entry<Component, Boolean> entry : enabledBeforeSave.entrySet()) {
+            for (java.util.Map.Entry<Component, Boolean> entry
+                : enabledBeforeSave.entrySet()) {
                 entry.getKey().setEnabled(entry.getValue());
             }
             enabledBeforeSave.clear();
             saveButton.setText(SAVE_RECIPE_LABEL);
         }
+
+        // Recalculate states after restoring the form's controls.
+        instructionsEditor.setEditingEnabled(!saving);
         saveButton.setEnabled(controller != null && !saving && !imageLoading);
     }
 
