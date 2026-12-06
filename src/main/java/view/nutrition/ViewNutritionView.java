@@ -1,5 +1,9 @@
 package view.nutrition;
 
+import entity.Recipe;
+import interface_adapter.view_nutrition.ViewNutritionController;
+import interface_adapter.view_nutrition.ViewNutritionViewModel;
+import interface_adapter.view_nutrition.ViewNutritionViewModel.DisplayState;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -12,17 +16,16 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
-import java.awt.geom.Path2D;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Path2D;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.List;
-
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -31,20 +34,15 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
-import javax.swing.JViewport;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.JViewport;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
-
-import entity.Recipe;
-import interface_adapter.view_nutrition.ViewNutritionController;
-import interface_adapter.view_nutrition.ViewNutritionViewModel;
-import interface_adapter.view_nutrition.ViewNutritionViewModel.DisplayState;
 import view.UiTheme;
 import view.components.RoundedBorder;
 import view.components.ThemeButton;
@@ -114,8 +112,13 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
 
     private ViewNutritionController controller;
     private Recipe selectedRecipe;
-    private Runnable closeAction = () -> { };
+    private Runnable closeAction = () -> {};
 
+    /**
+     * Creates a nutrition panel that responds to changes in the view model.
+     *
+     * @param viewModel source of nutrition display state
+     */
     public ViewNutritionView(ViewNutritionViewModel viewModel) {
         this.viewModel = viewModel;
         viewModel.addPropertyChangeListener(this);
@@ -160,14 +163,17 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         configureInitialState();
     }
 
-    /** Supplies the selected recipe without starting the calculation. */
+    /**
+     * Supplies the selected recipe without starting the calculation.
+     *
+     * @param recipe recipe to display, or null to clear the selection
+     */
     public void setSelectedRecipe(Recipe recipe) {
         selectedRecipe = recipe;
         if (recipe == null) {
             recipeNameLabel.setText("No recipe selected");
             servingsLabel.setText("Servings unavailable");
-        }
-        else {
+        } else {
             recipeNameLabel.setText(recipe.getName());
             servingsLabel.setText(recipe.getServings() == null
                     ? "Servings unavailable"
@@ -177,12 +183,22 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         clearDisplayedNutrition();
     }
 
+    /**
+     * Sets the controller used to start nutrition requests.
+     *
+     * @param controller controller for this panel, or null to disconnect it
+     */
     public void setViewNutritionController(ViewNutritionController controller) {
         this.controller = controller;
     }
 
+    /**
+     * Sets the action run when the user clicks the close button.
+     *
+     * @param closeAction close callback, or null to clear it
+     */
     public void setCloseAction(Runnable closeAction) {
-        this.closeAction = closeAction == null ? () -> { } : closeAction;
+        this.closeAction = closeAction == null ? () -> {} : closeAction;
     }
 
     /** Starts or retries the nutrition request for the current recipe. */
@@ -207,6 +223,9 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         }
     }
 
+    /**
+     * Requests keyboard focus for the dialog's close button.
+     */
     public void requestInitialFocus() {
         footerCloseButton.requestFocusInWindow();
     }
@@ -215,8 +234,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
     public void propertyChange(PropertyChangeEvent event) {
         if (SwingUtilities.isEventDispatchThread()) {
             applyViewModelState();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(this::applyViewModelState);
         }
     }
@@ -367,8 +385,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         nameLabel.setIconTextGap(UiTheme.SPACE_XS);
         if (iconType == NutrientIconType.CALORIES) {
             valueLabel.setFont(UiTheme.HEADING_FONT.deriveFont(20f));
-        }
-        else {
+        } else {
             valueLabel.setFont(UiTheme.SECTION_HEADING_FONT.deriveFont(17f));
         }
         valueLabel.setForeground(UiTheme.SECONDARY);
@@ -512,8 +529,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         if (!state.isDataAvailable()) {
             showWarning("Nutrition unavailable", UNAVAILABLE_MESSAGE,
                     retryMessage);
-        }
-        else if (!state.isTotalComplete()) {
+        } else if (!state.isTotalComplete()) {
             final boolean containsEstimates = state.containsEstimates();
             showWarning(containsEstimates
                             ? "Partial Nutritional Estimate"
@@ -521,8 +537,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
                     containsEstimates ? PARTIAL_ESTIMATE_MESSAGE
                             : PARTIAL_AVAILABLE_MESSAGE,
                     retryMessage);
-        }
-        else if (state.containsEstimates()) {
+        } else if (state.containsEstimates()) {
             showWarning("Estimated Nutrition", ESTIMATE_MESSAGE,
                     retryMessage);
         } else if (state.hasRetryableLookup()) {
@@ -566,8 +581,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         if (type == BannerType.WARNING) {
             background = UiTheme.WARNING_BACKGROUND;
             foreground = UiTheme.WARNING_TEXT;
-        }
-        else if (type == BannerType.ERROR) {
+        } else if (type == BannerType.ERROR) {
             background = UiTheme.ERROR_BACKGROUND;
             foreground = UiTheme.ERROR;
         }
@@ -634,8 +648,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
                 if (currentWidth > 0 && currentWidth + separatorWidth + wordWidth > width) {
                     paragraphLines++;
                     currentWidth = wordWidth;
-                }
-                else {
+                } else {
                     currentWidth += separatorWidth + wordWidth;
                 }
             }
@@ -659,8 +672,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         if (selectedRecipe == null) {
             showBanner(BannerType.INFO, "Nutrition details",
                     "Select a recipe to view its nutrition.");
-        }
-        else {
+        } else {
             showBanner(BannerType.INFO, "Ready to calculate",
                     "Nutrition will be calculated from the selected recipe's ingredients.");
         }
@@ -699,14 +711,11 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
         final String message;
         if (state.containsEstimates() && !state.isTotalComplete()) {
             message = "Includes estimated and unavailable nutrition values.";
-        }
-        else if (state.containsEstimates()) {
+        } else if (state.containsEstimates()) {
             message = "Some nutrition values are estimated.";
-        }
-        else if (!state.isTotalComplete()) {
+        } else if (!state.isTotalComplete()) {
             message = "Some nutrition values are unavailable.";
-        }
-        else {
+        } else {
             message = null;
         }
         setCalculationNote(message);
@@ -944,8 +953,7 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
             suppressFocusDuringPaint = !keyboardFocusVisible;
             try {
                 super.paintComponent(graphics);
-            }
-            finally {
+            } finally {
                 suppressFocusDuringPaint = false;
             }
         }
@@ -983,22 +991,18 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
             final int leftInset;
             if (column == 0) {
                 leftInset = UiTheme.SPACE_MD;
-            }
-            else if (column == 2) {
+            } else if (column == 2) {
                 leftInset = UiTheme.SPACE_LG;
-            }
-            else {
+            } else {
                 leftInset = UiTheme.SPACE_SM;
             }
             setBorder(BorderFactory.createEmptyBorder(
                     0, leftInset, 0, UiTheme.SPACE_SM));
             if (column == 7) {
                 setHorizontalAlignment(SwingConstants.CENTER);
-            }
-            else if (column == 1 || column >= 3 && column <= 6) {
+            } else if (column == 1 || column >= 3 && column <= 6) {
                 setHorizontalAlignment(SwingConstants.RIGHT);
-            }
-            else {
+            } else {
                 setHorizontalAlignment(SwingConstants.LEFT);
             }
             return this;
@@ -1063,13 +1067,11 @@ public class ViewNutritionView extends JPanel implements PropertyChangeListener 
                 setText("Available");
                 badgeBackground = UiTheme.SUCCESS_BACKGROUND;
                 setForeground(UiTheme.SECONDARY);
-            }
-            else if (fullStatus.startsWith("Estimated")) {
+            } else if (fullStatus.startsWith("Estimated")) {
                 setText("Estimated");
                 badgeBackground = UiTheme.WARNING_BACKGROUND;
                 setForeground(UiTheme.WARNING_TEXT);
-            }
-            else {
+            } else {
                 setText("Not Available");
                 badgeBackground = UiTheme.NEUTRAL_BACKGROUND;
                 setForeground(UiTheme.NEUTRAL_TEXT);

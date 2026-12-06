@@ -1,22 +1,21 @@
 package use_case.view_nutrition;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Stream;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class IngredientNutritionDataTest {
 
@@ -70,7 +69,7 @@ class IngredientNutritionDataTest {
     }
 
     @Test
-    void copiesDocumentedPortionsAndPreservesIdentityAfterAPortionFailure() {
+    void copiesDocumentedPortionsAndPreservesIdentityAfterPortionFailure() {
         final Map<String, Double> portions = new LinkedHashMap<>();
         portions.put(" slice ", 30.0);
         final IngredientNutritionData original = new IngredientNutritionData(

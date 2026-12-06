@@ -1,5 +1,7 @@
 package data_access.nutrition;
 
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,8 +20,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import static data_access.nutrition.FoodTextNormalizer.identityKey;
 
 /** Offline index of FoodOn food products and the project's verified USDA labels. */
 final class FoodOnVocabulary {
@@ -74,7 +74,8 @@ final class FoodOnVocabulary {
         }
         final Set<String> matchingIds = new LinkedHashSet<>(idsByName.getOrDefault(name, Set.of()));
         if (local != null) {
-            matchingIds.removeIf(id -> !id.startsWith(LOCAL_PREFIX) || !local.equals(labels.get(id)));
+            matchingIds.removeIf(id -> !id.startsWith(LOCAL_PREFIX)
+                    || !local.equals(labels.get(id)));
         }
         if (matchingIds.isEmpty()) {
             return result;
@@ -119,7 +120,8 @@ final class FoodOnVocabulary {
                         }
                         continue;
                     }
-                    final boolean herb = parents.getOrDefault(parent, Set.of()).contains(HERB_PRODUCT);
+                    final boolean herb = parents.getOrDefault(parent, Set.of())
+                            .contains(HERB_PRODUCT);
                     namesById.getOrDefault(parent, Set.of()).stream()
                             .filter(alias -> !alias.equals(name) && !FOOD_PRODUCT.equals(parent))
                             .filter(alias -> (!label.endsWith(" food product")
@@ -203,7 +205,8 @@ final class FoodOnVocabulary {
                     if (literal.matches()) {
                         final String name = identityKey(literal.group(1));
                         if (!name.isEmpty()) {
-                            namesById.computeIfAbsent(fields[0], key -> new LinkedHashSet<>()).add(name);
+                            namesById.computeIfAbsent(fields[0], key -> new LinkedHashSet<>())
+                                    .add(name);
                             if ("\"label\"".equals(fields[2])) {
                                 labels.putIfAbsent(fields[0], name);
                             }
@@ -211,8 +214,7 @@ final class FoodOnVocabulary {
                     }
                 }
             }
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             throw new UncheckedIOException("Could not load FoodOn vocabulary.", exception);
         }
     }

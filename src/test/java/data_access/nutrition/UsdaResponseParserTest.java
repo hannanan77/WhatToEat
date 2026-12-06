@@ -1,7 +1,12 @@
 package data_access.nutrition;
 
-import java.util.Map;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -10,19 +15,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import use_case.view_nutrition.IngredientNutritionData;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 class UsdaResponseParserTest {
 
     private static final double TOLERANCE = 0.000_001;
     private final UsdaResponseParser parser = new UsdaResponseParser();
 
     @Test
-    void searchResponseRequiresAFoodsArrayAndDetailsRequireAJsonObject() {
+    void searchResponseRequiresFoodsArrayAndDetailsRequireJsonObject() {
         assertEquals(0, parser.searchResults("{\"foods\":[]}").length());
         assertThrows(JSONException.class, () -> parser.searchResults("{\"foods\":{}}"));
         assertThrows(JSONException.class, () -> parser.searchResults("{}"));
@@ -140,7 +139,7 @@ class UsdaResponseParserTest {
     }
 
     @Test
-    void conflictingUnspecifiedPackagesStayAmbiguousUntilATypicalSizeIsDocumented() {
+    void conflictingUnspecifiedPackagesStayAmbiguousUntilTypicalSizeIsDocumented() {
         JSONArray portions = new JSONArray()
                 .put(portion("1 packet", 20))
                 .put(portion("1 packet", 30))
@@ -181,7 +180,7 @@ class UsdaResponseParserTest {
     }
 
     @Test
-    void structuredUnitsCanSupplyAWholeCountAndFluidOunceWithoutALabel() {
+    void structuredUnitsCanSupplyWholeCountAndFluidOunceWithoutLabel() {
         JSONObject details = new JSONObject().put("foodPortions", new JSONArray()
                 .put(new JSONObject().put("measureUnitName", "each").put("gramWeight", 60))
                 .put(new JSONObject().put("amount", 2).put("measureUnitName", "fluid ounces")

@@ -1,11 +1,10 @@
 package data_access.nutrition;
 
+import entity.Ingredient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-
-import entity.Ingredient;
 
 /** Normalizes food names and measurement labels for local and USDA data. */
 final class FoodTextNormalizer {
@@ -22,6 +21,7 @@ final class FoodTextNormalizer {
 
     /**
      * Produces the same identity key for vocabulary and USDA food names.
+     *
      * @param value source food name
      * @return canonical food identity
      */
@@ -31,6 +31,7 @@ final class FoodTextNormalizer {
 
     /**
      * Normalizes measurement labels shared by USDA and local references.
+     *
      * @param value source label
      * @return lowercase words separated by spaces
      */
@@ -41,6 +42,7 @@ final class FoodTextNormalizer {
 
     /**
      * Tokenizes a food name, with optional words to omit during ranking.
+     *
      * @param value source food name
      * @param ignoredWords canonical words to omit
      * @return a mutable list of canonical tokens in source order

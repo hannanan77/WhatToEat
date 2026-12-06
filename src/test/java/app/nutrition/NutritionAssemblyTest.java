@@ -1,5 +1,15 @@
 package app.nutrition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import entity.Ingredient;
+import entity.Recipe;
+import interface_adapter.recipe_library.RecipeDisplayData;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
@@ -22,7 +32,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -30,10 +39,6 @@ import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
-
-import entity.Ingredient;
-import entity.Recipe;
-import interface_adapter.recipe_library.RecipeDisplayData;
 import org.junit.jupiter.api.Test;
 import use_case.recipe_library.OnlineRecipe;
 import use_case.view_nutrition.IngredientNutritionData;
@@ -48,19 +53,12 @@ import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
 import view.nutrition.ViewNutritionDialog;
 import view.recipe_library.RecipesPanel;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 class NutritionAssemblyTest {
 
     private static final long TEST_TIMEOUT_SECONDS = 5;
 
     @Test
-    void livePreviewAllowsOpeningNutritionWithoutAUserApiKey() throws Exception {
+    void livePreviewAllowsOpeningNutritionWithoutUserApiKey() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             final JFrame frame = LiveNutritionPreview.createPreview();
             try {
@@ -70,15 +68,14 @@ class NutritionAssemblyTest {
                 final JLabel status = (JLabel) layout.getLayoutComponent(BorderLayout.SOUTH);
                 assertTrue(open.isEnabled());
                 assertTrue(status.getText().contains("No personal API key is required"));
-            }
-            finally {
+            } finally {
                 frame.dispose();
             }
         });
     }
 
     @Test
-    void defaultAssemblyCreatesTheOwnedDialogWithoutStartingALookup() throws Exception {
+    void defaultAssemblyCreatesOwnedDialogWithoutStartingLookup() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             final JFrame owner = new JFrame();
             try {
@@ -89,8 +86,7 @@ class NutritionAssemblyTest {
                 assertEquals(1, owner.getOwnedWindows().length);
                 assertTrue(owner.getOwnedWindows()[0] instanceof ViewNutritionDialog);
                 owner.pack();
-            }
-            finally {
+            } finally {
                 owner.dispose();
             }
         });
@@ -167,7 +163,7 @@ class NutritionAssemblyTest {
     }
 
     @Test
-    void aPartialPrefetchReusesItsRowsButAReopenCanRefreshATransientFailure() throws Exception {
+    void partialPrefetchReusesItsRowsAndReopenCanRefreshTransientFailure() throws Exception {
         try (PrefetchFixture fixture = new PrefetchFixture()) {
             fixture.select(recipe("a", "rice", "beans"));
             final Map<String, Lookup> prefetch = fixture.takeTwoLookups();
@@ -180,7 +176,8 @@ class NutritionAssemblyTest {
                 assertTrue(fixture.dialog.isVisible());
                 assertEquals(2, fixture.table.getRowCount());
                 assertTrue(fixture.retry.isVisible());
-                fixture.dialog.dispatchEvent(new WindowEvent(fixture.dialog, WindowEvent.WINDOW_CLOSING));
+                fixture.dialog.dispatchEvent(
+                        new WindowEvent(fixture.dialog, WindowEvent.WINDOW_CLOSING));
                 assertFalse(fixture.dialog.isVisible());
             });
             fixture.openNutrition();
@@ -229,7 +226,7 @@ class NutritionAssemblyTest {
         };
         NutritionDataAccessInterface dataAccess = name -> Optional.of(
                 new IngredientNutritionData(200.0, 10.0, 20.0, 5.0, false, null));
-        IngredientWeightLookup weightLookup = new IngredientWeightLookup() { };
+        IngredientWeightLookup weightLookup = new IngredientWeightLookup() {};
         ViewNutritionInteractor interactor = new ViewNutritionInteractor(
                 dataAccess, output, Runnable::run, NutritionAssembly.LOOKUP_TIMEOUT,
                 NutritionAssembly.createServingResolver(),
@@ -261,20 +258,23 @@ class NutritionAssemblyTest {
         CountDownLatch running = new CountDownLatch(3);
         CountDownLatch release = new CountDownLatch(1);
         try {
-            Future<Boolean> first = executor.submit(() -> observeLookupWorker(running, release));
-            Future<Boolean> second = executor.submit(() -> observeLookupWorker(running, release));
-            Future<Boolean> third = executor.submit(() -> observeLookupWorker(running, release));
+            final Future<Boolean> first = executor.submit(
+                    () -> observeLookupWorker(running, release));
+            final Future<Boolean> second = executor.submit(
+                    () -> observeLookupWorker(running, release));
+            final Future<Boolean> third = executor.submit(
+                    () -> observeLookupWorker(running, release));
             assertTrue(running.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             assertEquals(Duration.ofSeconds(25), NutritionAssembly.LOOKUP_TIMEOUT);
-            Future<Boolean> fourth = executor.submit(() -> observeLookupWorker(running, release));
+            final Future<Boolean> fourth = executor.submit(
+                    () -> observeLookupWorker(running, release));
             assertEquals(1, executor.getQueue().size());
             release.countDown();
             assertTrue(first.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             assertTrue(second.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             assertTrue(third.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             assertTrue(fourth.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-        }
-        finally {
+        } finally {
             release.countDown();
             executor.shutdownNow();
         }
@@ -288,7 +288,8 @@ class NutritionAssemblyTest {
         CountDownLatch running = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         try {
-            Future<Boolean> lookup = executor.submit(() -> observeLookupWorker(running, release));
+            final Future<Boolean> lookup = executor.submit(
+                    () -> observeLookupWorker(running, release));
             assertTrue(running.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             SwingUtilities.invokeAndWait(() -> {
                 JDialog owner = new JDialog();
@@ -307,12 +308,11 @@ class NutritionAssemblyTest {
             assertTrue(closed.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             assertEquals(0, canceled.getCount());
             assertTrue(executor.isShutdown());
-            assertThrows(RejectedExecutionException.class, () -> executor.execute(() -> { }));
+            assertThrows(RejectedExecutionException.class, () -> executor.execute(() -> {}));
             release.countDown();
             assertTrue(lookup.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
             assertTrue(executor.awaitTermination(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-        }
-        finally {
+        } finally {
             release.countDown();
             executor.shutdownNow();
         }
@@ -336,13 +336,11 @@ class NutritionAssemblyTest {
                     notifyWindowClosing(owner);
                     assertTrue(executor.isShutdown());
                     assertEquals(0, canceled.getCount());
-                }
-                finally {
+                } finally {
                     owner.dispose();
                 }
             });
-        }
-        finally {
+        } finally {
             executor.shutdownNow();
         }
     }
@@ -376,14 +374,16 @@ class NutritionAssemblyTest {
 
     private static final class Lookup {
         private final String name;
-        private final CompletableFuture<Optional<IngredientNutritionData>> result = new CompletableFuture<>();
+        private final CompletableFuture<Optional<IngredientNutritionData>> result =
+                new CompletableFuture<>();
 
         Lookup(String name) {
             this.name = name;
         }
 
         void succeed() {
-            result.complete(Optional.of(new IngredientNutritionData(200.0, 10.0, 20.0, 5.0, false, null)));
+            result.complete(Optional.of(
+                    new IngredientNutritionData(200.0, 10.0, 20.0, 5.0, false, null)));
         }
 
         void fail() {
@@ -409,7 +409,7 @@ class NutritionAssemblyTest {
                 panel = new RecipesPanel();
                 owner.setContentPane(panel);
                 final NutritionAssembly assembly = new NutritionAssembly(owner, this::findNutrition,
-                        new IngredientWeightLookup() { }, executor);
+                        new IngredientWeightLookup() {}, executor);
                 assembly.connectTo(panel);
                 dialog = (ViewNutritionDialog) owner.getOwnedWindows()[0];
                 table = (JTable) component(dialog, "nutrition-ingredient-table");
@@ -427,9 +427,11 @@ class NutritionAssemblyTest {
 
         void select(Recipe recipe) throws Exception {
             SwingUtilities.invokeAndWait(() -> {
-                panel.setRecipeResolver((id, externalId, success, failure) -> success.accept(recipe));
+                panel.setRecipeResolver(
+                        (id, externalId, success, failure) -> success.accept(recipe));
                 cards.put(recipe.getId(), new RecipeDisplayData(recipe.getId(), recipe.getName(),
-                        "Dinner", recipe.getServings(), null, List.of("Ingredients"), recipe.getInstructions()));
+                        "Dinner", recipe.getServings(), null, List.of("Ingredients"),
+                        recipe.getInstructions()));
                 panel.setRecipes(List.copyOf(cards.values()));
                 panel.showSavedRecipe(recipe.getId());
             });
@@ -457,7 +459,8 @@ class NutritionAssemblyTest {
                     ready.countDown();
                 }
             });
-            assertTrue(ready.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS), "Nutrition rows never appeared");
+            assertTrue(ready.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                    "Nutrition rows never appeared");
         }
 
         void awaitBanner(String title) throws Exception {
@@ -473,12 +476,19 @@ class NutritionAssemblyTest {
                     ready.countDown();
                 }
             });
-            assertTrue(ready.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS), "Expected banner: " + title);
+            assertTrue(ready.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                    "Expected banner: " + title);
         }
 
         Lookup takeLookup(String name) throws InterruptedException {
             final Lookup lookup = takeLookup();
             assertEquals(name, lookup.name);
+            return lookup;
+        }
+
+        private Lookup takeLookup() throws InterruptedException {
+            final Lookup lookup = lookups.poll(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertNotNull(lookup, "Expected a background ingredient lookup");
             return lookup;
         }
 
@@ -490,12 +500,6 @@ class NutritionAssemblyTest {
             }
             assertEquals(2, byName.size());
             return byName;
-        }
-
-        private Lookup takeLookup() throws InterruptedException {
-            final Lookup lookup = lookups.poll(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            assertNotNull(lookup, "Expected a background ingredient lookup");
-            return lookup;
         }
 
         private Optional<IngredientNutritionData> findNutrition(String name) {

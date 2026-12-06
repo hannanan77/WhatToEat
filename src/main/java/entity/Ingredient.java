@@ -17,7 +17,8 @@ public class Ingredient {
     private static final String FLUID_OUNCE = "fl\\.?\\s*oz\\.?|fluid\\s+ounces?";
     private static final Pattern LEADING_UNIT = Pattern.compile(
             "^(?:(?:" + FLUID_OUNCE + ")(?=\\s|$)|[a-z]+)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern FLUID_OUNCE_UNIT = Pattern.compile(FLUID_OUNCE, Pattern.CASE_INSENSITIVE);
+    private static final Pattern FLUID_OUNCE_UNIT = Pattern.compile(
+            FLUID_OUNCE, Pattern.CASE_INSENSITIVE);
     private static final Pattern SAVED_FRACTION_UNIT = Pattern.compile(
             "^[-–]\\s*(\\d+)\\s*/\\s*(\\d+)\\s*(.+)$");
     private static final Set<String> COUNT_DESCRIPTORS = Set.of(
@@ -156,6 +157,13 @@ public class Ingredient {
         return matcher.find() ? matcher.group() : "";
     }
 
+    /**
+     * Checks whether the token describes a counted ingredient rather than a measurement unit.
+     *
+     * @param unitToken token to check, without regard to case
+     * @return true if the token is a recognized count descriptor
+     * @throws NullPointerException if the token is null
+     */
     public static boolean isCountDescriptor(String unitToken) {
         return COUNT_DESCRIPTORS.contains(unitToken.toLowerCase(Locale.ROOT));
     }

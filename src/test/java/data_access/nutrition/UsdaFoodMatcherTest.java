@@ -1,12 +1,11 @@
 package data_access.nutrition;
 
-import java.util.List;
-import java.util.Optional;
-
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
 
 class UsdaFoodMatcherTest {
 
@@ -19,7 +18,7 @@ class UsdaFoodMatcherTest {
     }
 
     @Test
-    void genericIngredientReceivesAModestRawPreference() {
+    void genericIngredientReceivesModestRawPreference() {
         Optional<UsdaFoodMatcher.Match> match = matcher.findBestMatch(
                 "Onion", List.of("Onions, cooked", "Onions, raw"));
 
@@ -48,7 +47,7 @@ class UsdaFoodMatcherTest {
     }
 
     @Test
-    void acceptsACorroboratedLeadingFoodClassification() {
+    void acceptsCorroboratedLeadingFoodClassification() {
         List<UsdaFoodMatcher.Candidate> candidates = List.of(
                 new UsdaFoodMatcher.Candidate("Cheese, Gruyere", "SR Legacy"),
                 new UsdaFoodMatcher.Candidate(
@@ -60,7 +59,7 @@ class UsdaFoodMatcherTest {
     }
 
     @Test
-    void primaryIngredientOutranksAReversedCompositeDish() {
+    void primaryIngredientOutranksReversedCompositeDish() {
         List<UsdaFoodMatcher.Candidate> candidates = List.of(
                 new UsdaFoodMatcher.Candidate(
                         "Chimichanga, chicken", "Survey (FNDDS)"),
@@ -72,7 +71,7 @@ class UsdaFoodMatcherTest {
     }
 
     @Test
-    void doesNotTreatAnArbitraryPrefixAsAClassification() {
+    void doesNotTreatArbitraryPrefixAsClassification() {
         List<UsdaFoodMatcher.Candidate> candidates = List.of(
                 new UsdaFoodMatcher.Candidate(
                         "Chimichanga, chicken", "Survey (FNDDS)"));
@@ -149,7 +148,7 @@ class UsdaFoodMatcherTest {
     }
 
     @Test
-    void rejectsQueryTokensBuriedInsideACompoundFood() {
+    void rejectsQueryTokensBuriedInsideCompoundFood() {
         List<String> candidates = List.of(
                 "Rolls, gluten-free, made with tapioca starch and potato starch",
                 "Bread, gluten-free, made with potato starch and rice flour");

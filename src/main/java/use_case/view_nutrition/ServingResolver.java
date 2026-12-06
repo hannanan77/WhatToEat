@@ -1,13 +1,12 @@
 package use_case.view_nutrition;
 
+import entity.Recipe;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import entity.Recipe;
 import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
 
 /** Resolves a recipe's serving count and records how it was obtained. */
@@ -40,6 +39,7 @@ public final class ServingResolver {
 
     /**
      * Creates a resolver with a source check supplied by the caller.
+     *
      * @param importedRecipeId identifies imported recipe IDs
      */
     public ServingResolver(final Predicate<String> importedRecipeId) {
@@ -109,6 +109,7 @@ public final class ServingResolver {
 
         /**
          * Exposes the count for portion references.
+         *
          * @return an explicit or inferred count, or null if unavailable
          */
         Integer getKnownServings() {

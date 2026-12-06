@@ -1,5 +1,16 @@
 package view.nutrition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import entity.Ingredient;
+import entity.Recipe;
+import interface_adapter.view_nutrition.ViewNutritionController;
+import interface_adapter.view_nutrition.ViewNutritionPresenter;
+import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
@@ -9,25 +20,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-
 import org.junit.jupiter.api.Test;
-
-import entity.Ingredient;
-import entity.Recipe;
-import interface_adapter.view_nutrition.ViewNutritionController;
-import interface_adapter.view_nutrition.ViewNutritionPresenter;
-import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import use_case.view_nutrition.ViewNutritionOutputData;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SwingNutritionTaskRunnerTest {
     private static final long TIMEOUT_SECONDS = 5;
@@ -56,7 +53,9 @@ class SwingNutritionTaskRunnerTest {
         final AtomicBoolean callbackRanOnEdt = new AtomicBoolean();
         final CountDownLatch done = new CountDownLatch(1);
 
-        final Future<?> task = observeCompletion(() -> { throw cause; }, () -> {
+        final Future<?> task = observeCompletion(() -> {
+            throw cause;
+        }, () -> {
             callbackRanOnEdt.set(SwingUtilities.isEventDispatchThread());
             failures.incrementAndGet();
         }, done);
@@ -81,8 +80,7 @@ class SwingNutritionTaskRunnerTest {
             started.countDown();
             try {
                 release.await();
-            }
-            catch (InterruptedException exception) {
+            } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
                 interrupted.countDown();
                 throw new IllegalStateException("Cancelled during work", exception);
@@ -96,8 +94,7 @@ class SwingNutritionTaskRunnerTest {
             await(done);
             assertThrows(CancellationException.class, task::get);
             assertEquals(0, failures.get());
-        }
-        finally {
+        } finally {
             release.countDown();
         }
     }
@@ -133,8 +130,7 @@ class SwingNutritionTaskRunnerTest {
             await(published);
             assertEquals(1, calls.get());
             assertTrue(model.isDataAvailable());
-        }
-        finally {
+        } finally {
             release.countDown();
             SwingUtilities.invokeAndWait(controller::cancelCurrentRequest);
         }
@@ -159,8 +155,7 @@ class SwingNutritionTaskRunnerTest {
                 });
                 task.set(handle);
             });
-        }
-        finally {
+        } finally {
             observed.countDown();
         }
         return task.get();
@@ -168,9 +163,9 @@ class SwingNutritionTaskRunnerTest {
 
     private static void await(final CountDownLatch latch) {
         try {
-            assertTrue(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "Timed out waiting for task");
-        }
-        catch (InterruptedException exception) {
+            assertTrue(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                    "Timed out waiting for task");
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new AssertionError(exception);
         }

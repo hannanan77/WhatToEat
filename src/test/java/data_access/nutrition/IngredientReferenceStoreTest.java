@@ -1,20 +1,19 @@
 package data_access.nutrition;
 
-import java.io.ByteArrayInputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
-
-import entity.Ingredient;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import use_case.view_nutrition.IngredientNutritionData;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import entity.Ingredient;
+import java.io.ByteArrayInputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import use_case.view_nutrition.IngredientNutritionData;
 
 class IngredientReferenceStoreTest {
 
@@ -44,7 +43,7 @@ class IngredientReferenceStoreTest {
                 + "Celery salt\tseasoning\t1\n"
                 + "Celery salt\ttsp\t4\n");
         IngredientNutritionData celery = store.nutrition("CELERY", false).orElseThrow();
-        IngredientNutritionData salt = store.nutrition("celery salt", true).orElseThrow();
+        final IngredientNutritionData salt = store.nutrition("celery salt", true).orElseThrow();
 
         assertEquals(0.0, celery.getCaloriesKcalPer100g());
         assertEquals(Map.of("cup", 100.0), celery.getPortionWeightsG());

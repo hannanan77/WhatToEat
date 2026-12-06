@@ -1,5 +1,11 @@
 package data_access.nutrition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import entity.Ingredient;
+import entity.Recipe;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -13,9 +19,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
-import entity.Ingredient;
-import entity.Recipe;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -30,10 +33,6 @@ import use_case.view_nutrition.ViewNutritionOutputBoundary;
 import use_case.view_nutrition.ViewNutritionOutputData;
 import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UsdaSelectedFoodIdentityTest {
 
@@ -112,7 +111,7 @@ class UsdaSelectedFoodIdentityTest {
     }
 
     @Test
-    void localNutritionWithoutAMatchedRecordHasNoProviderIdentity() {
+    void localNutritionWithoutMatchedRecordHasNoProviderIdentity() {
         UsdaNutritionDataAccess adapter = new UsdaNutritionDataAccess("test-key",
                 (url, body) -> foods(), url -> {
             throw new AssertionError("A reference-only result has no detail record");
@@ -186,7 +185,8 @@ class UsdaSelectedFoodIdentityTest {
     }
 
     private static void assertSelections(UsdaNutritionDataAccess adapter,
-                                         IngredientNutritionData ordinary, IngredientNutritionData seasoning) {
+                                         IngredientNutritionData ordinary,
+                                         IngredientNutritionData seasoning) {
         assertFalse(ordinary.isSeasoning());
         assertTrue(seasoning.isSeasoning());
         assertEquals(100.0, ordinary.getCaloriesKcalPer100g());

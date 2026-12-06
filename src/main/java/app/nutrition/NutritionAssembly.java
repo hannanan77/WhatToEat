@@ -1,5 +1,10 @@
 package app.nutrition;
 
+import data_access.nutrition.UsdaNutritionDataAccess;
+import entity.Recipe;
+import interface_adapter.view_nutrition.ViewNutritionController;
+import interface_adapter.view_nutrition.ViewNutritionPresenter;
+import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import java.awt.Component;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
@@ -8,15 +13,8 @@ import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import javax.swing.JFrame;
 import javax.swing.WindowConstants;
-
-import entity.Recipe;
-import data_access.nutrition.UsdaNutritionDataAccess;
-import interface_adapter.view_nutrition.ViewNutritionController;
-import interface_adapter.view_nutrition.ViewNutritionPresenter;
-import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import use_case.recipe_library.OnlineRecipe;
 import use_case.view_nutrition.IngredientWeightLookup;
 import use_case.view_nutrition.IngredientWeightResolver;
@@ -44,7 +42,11 @@ public final class NutritionAssembly {
     /** Runs ingredient lookups for this window until disposal. */
     private final ExecutorService lookupExecutor;
 
-    /** Creates one reusable Nutrition dependency graph for the supplied owner. */
+    /**
+     * Creates one reusable Nutrition dependency graph for the supplied owner.
+     *
+     * @param owner window that owns the dialog, or null for a standalone dialog
+     */
     public NutritionAssembly(Window owner) {
         this(owner, new UsdaNutritionDataAccess());
     }
@@ -80,6 +82,7 @@ public final class NutritionAssembly {
 
     /**
      * Connects the recipe panel's selection and open actions to Nutrition.
+     *
      * @param panel the recipe panel hosted by this assembly's owner
      */
     public void connectTo(final RecipesPanel panel) {
@@ -134,7 +137,12 @@ public final class NutritionAssembly {
         });
     }
 
-    /** Opens the reusable modal for the selected recipe. */
+    /**
+     * Opens the reusable modal for the selected recipe.
+     *
+     * @param recipe recipe to display
+     * @param opener component to refocus after closing, or null
+     */
     public void showForRecipe(Recipe recipe, Component opener) {
         dialog.showForRecipe(recipe, opener);
     }

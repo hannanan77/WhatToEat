@@ -35,6 +35,14 @@ public class ViewNutritionOutputData {
         private final Double carbohydratesG;
         private final Double fatG;
 
+        /**
+         * Creates a set of nutrient values for a total or contribution.
+         *
+         * @param caloriesKcal energy in kilocalories, or null if unavailable
+         * @param proteinG protein in grams, or null if unavailable
+         * @param carbohydratesG carbohydrates in grams, or null if unavailable
+         * @param fatG fat in grams, or null if unavailable
+         */
         public NutritionValues(Double caloriesKcal, Double proteinG,
                                Double carbohydratesG, Double fatG) {
             this.caloriesKcal = caloriesKcal;
@@ -59,6 +67,11 @@ public class ViewNutritionOutputData {
             return fatG;
         }
 
+        /**
+         * Checks whether there is any nutrition value to display.
+         *
+         * @return true if at least one nutrient is available
+         */
         public boolean hasAnyValue() {
             return caloriesKcal != null || proteinG != null
                     || carbohydratesG != null || fatG != null;
@@ -78,6 +91,18 @@ public class ViewNutritionOutputData {
         /** A temporary lookup issue that can be retried. */
         private final String temporaryIssue;
 
+        /**
+         * Creates a result row for one ingredient.
+         *
+         * @param ingredientName display name of the ingredient
+         * @param quantity amount specified by the recipe
+         * @param unit unit for the recipe quantity
+         * @param contribution nutrient amounts contributed by the ingredient
+         * @param status availability status of the ingredient data
+         * @param estimatedWeight whether the weight was estimated
+         * @param estimatedNutritionData whether the nutrient values were estimated
+         * @param note optional explanation for the displayed row
+         */
         public IngredientBreakdown(String ingredientName, Double quantity, String unit,
                                    NutritionValues contribution, DataStatus status,
                                    boolean estimatedWeight, boolean estimatedNutritionData,
@@ -112,6 +137,7 @@ public class ViewNutritionOutputData {
 
         /**
          * Returns a user-facing message for a failed or timed-out lookup.
+         *
          * @return the retryable issue, or null if none occurred
          */
         public String getTemporaryIssue() {
@@ -164,6 +190,20 @@ public class ViewNutritionOutputData {
     private final boolean perServingAvailable;
     private final boolean containsEstimates;
 
+    /**
+     * Creates a nutrition result with the default request identifier.
+     *
+     * @param recipeId identifier of the recipe
+     * @param recipeName name displayed for the recipe
+     * @param servings number of servings, or null if unknown
+     * @param totalNutrition nutrition values for the whole recipe
+     * @param perServingNutrition nutrition values for one serving
+     * @param ingredientBreakdown nutrition results in ingredient order
+     * @param notes messages explaining the results or their limitations
+     * @param totalComplete whether all required contributions are available
+     * @param perServingAvailable whether per-serving values can be displayed
+     * @param containsEstimates whether any ingredient result uses an estimate
+     */
     public ViewNutritionOutputData(String recipeId, String recipeName, Integer servings,
                                    NutritionValues totalNutrition,
                                    NutritionValues perServingNutrition,
@@ -175,6 +215,21 @@ public class ViewNutritionOutputData {
                 perServingAvailable, containsEstimates);
     }
 
+    /**
+     * Creates a nutrition result and treats a supplied serving count as given.
+     *
+     * @param requestId identifier of the nutrition request
+     * @param recipeId identifier of the recipe
+     * @param recipeName name displayed for the recipe
+     * @param servings number of servings, or null if unknown
+     * @param totalNutrition nutrition values for the whole recipe
+     * @param perServingNutrition nutrition values for one serving
+     * @param ingredientBreakdown nutrition results in ingredient order
+     * @param notes messages explaining the results or their limitations
+     * @param totalComplete whether all required contributions are available
+     * @param perServingAvailable whether per-serving values can be displayed
+     * @param containsEstimates whether any ingredient result uses an estimate
+     */
     public ViewNutritionOutputData(long requestId,
                                    String recipeId, String recipeName, Integer servings,
                                    NutritionValues totalNutrition,
@@ -188,6 +243,22 @@ public class ViewNutritionOutputData {
                 totalComplete, perServingAvailable, containsEstimates);
     }
 
+    /**
+     * Creates a nutrition result with explicit serving-count provenance.
+     *
+     * @param requestId identifier of the nutrition request
+     * @param recipeId identifier of the recipe
+     * @param recipeName name displayed for the recipe
+     * @param servings number of servings, or null if unknown
+     * @param servingProvenance source of the serving count, or reason it is unknown
+     * @param totalNutrition nutrition values for the whole recipe
+     * @param perServingNutrition nutrition values for one serving
+     * @param ingredientBreakdown nutrition results in ingredient order
+     * @param notes messages explaining the results or their limitations
+     * @param totalComplete whether all required contributions are available
+     * @param perServingAvailable whether per-serving values can be displayed
+     * @param containsEstimates whether any ingredient result uses an estimate
+     */
     public ViewNutritionOutputData(long requestId,
                                    String recipeId, String recipeName, Integer servings,
                                    ServingProvenance servingProvenance,
@@ -255,6 +326,11 @@ public class ViewNutritionOutputData {
         return perServingAvailable;
     }
 
+    /**
+     * Reports whether the nutrition result relies on any estimates.
+     *
+     * @return true if an estimated value contributed to the result
+     */
     public boolean containsEstimates() {
         return containsEstimates;
     }

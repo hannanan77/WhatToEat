@@ -1,11 +1,10 @@
 package interface_adapter.view_nutrition;
 
+import entity.Ingredient;
+import entity.Recipe;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Future;
-
-import entity.Ingredient;
-import entity.Recipe;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionInputData;
 
@@ -27,9 +26,11 @@ public class ViewNutritionController {
 
     /**
      * Creates a controller with an injected background runner.
+     *
      * @param viewNutritionInteractor nutrition use-case input boundary
      * @param viewModel current nutrition display state
      * @param backgroundRunner background work and failure dispatcher
+     * @throws NullPointerException if any dependency is null
      */
     public ViewNutritionController(
             final ViewNutritionInputBoundary viewNutritionInteractor,
@@ -40,7 +41,11 @@ public class ViewNutritionController {
         this.taskRunner = Objects.requireNonNull(backgroundRunner);
     }
 
-    /** Starts the lookup for the resolved recipe while its details are open. */
+    /**
+     * Starts the lookup for the resolved recipe while its details are open.
+     *
+     * @param selectedRecipe resolved recipe to prefetch, or null to cancel prefetch
+     */
     public synchronized void prefetch(Recipe selectedRecipe) {
         if (!dialogRequestActive && !hasSameRecipe(selectedRecipe)) {
             if (selectedRecipe == null) {
@@ -54,6 +59,7 @@ public class ViewNutritionController {
     /**
      * Invalidates prefetch when the user moves to a different selection.
      * A reselected recipe is checked once its new snapshot is resolved.
+     *
      * @param selectedId selected card ID, or null if the selection was cleared
      */
     public synchronized void selectionChanged(final String selectedId) {
@@ -63,14 +69,18 @@ public class ViewNutritionController {
         }
     }
 
+    /**
+     * Opens nutrition for the selection, reusing an active prefetch when possible.
+     *
+     * @param selectedRecipe resolved recipe to display, or null if unavailable
+     */
     public synchronized void execute(Recipe selectedRecipe) {
         final boolean reuse = !dialogRequestActive && selectedRecipe != null
                 && hasSameRecipe(selectedRecipe) && !viewModel.isError();
         dialogRequestActive = true;
         if (reuse) {
             viewModel.notifyStateChanged();
-        }
-        else {
+        } else {
             startRequest(selectedRecipe);
         }
     }
@@ -154,6 +164,7 @@ public class ViewNutritionController {
 
         /**
          * Schedules work, reporting uncaught failures on the UI thread.
+         *
          * @param task background work
          * @param onFailure callback for a failed task that was not cancelled
          * @return handle for requesting cancellation

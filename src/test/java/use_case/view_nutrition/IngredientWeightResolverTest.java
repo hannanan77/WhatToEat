@@ -1,23 +1,22 @@
 package use_case.view_nutrition;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-
-import entity.Ingredient;
-import entity.Recipe;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
-import use_case.view_nutrition.IngredientWeightResolver.PreparedIngredient;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import entity.Ingredient;
+import entity.Recipe;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import use_case.view_nutrition.IngredientWeightResolver.PreparedIngredient;
 
 class IngredientWeightResolverTest {
 
@@ -49,9 +48,9 @@ class IngredientWeightResolverTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"- 1/2 cups", "– 1/2 cups"})
-    void legacyMixedMeasureIsRecoveredBeforeLookingUpARecipeReference(String unit) {
+    void legacyMixedMeasureIsRecoveredBeforeLookingUpRecipeReference(String unit) {
         Ingredient saved = new Ingredient("milk", 1.0, unit);
-        PreparedIngredient prepared = resolver.prepare(RECIPE_ID, saved, null);
+        final PreparedIngredient prepared = resolver.prepare(RECIPE_ID, saved, null);
 
         assertEquals(1.0, saved.getQuantity());
         assertEquals(unit, saved.getUnit());
@@ -176,7 +175,7 @@ class IngredientWeightResolverTest {
     }
 
     @Test
-    void missingSelectedFoodDoesNotLookUpAReferenceWeight() {
+    void missingSelectedFoodDoesNotLookUpReferenceWeight() {
         references.weight = 50.0;
         PreparedIngredient prepared = prepare("milk", 1.0, "cup");
 
@@ -240,7 +239,7 @@ class IngredientWeightResolverTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void defaultAndUnknownServingsCannotResolveAServingDependentPortion(
+    void defaultAndUnknownServingsCannotResolveServingDependentPortion(
             boolean imported) {
         Ingredient side = new Ingredient("bread", null, "to serve");
         Recipe recipe = new Recipe(RECIPE_ID, "Recipe", List.of(side),

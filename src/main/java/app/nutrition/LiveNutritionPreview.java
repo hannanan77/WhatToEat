@@ -1,8 +1,9 @@
 package app.nutrition;
 
+import entity.Ingredient;
+import entity.Recipe;
 import java.awt.BorderLayout;
 import java.util.List;
-
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -12,15 +13,17 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
-import entity.Ingredient;
-import entity.Recipe;
-
 /** Development-only launcher for verifying live USDA Nutrition data. */
 public final class LiveNutritionPreview {
 
     private LiveNutritionPreview() {
     }
 
+    /**
+     * Opens the live USDA nutrition preview on the Swing event thread.
+     *
+     * @param args unused command-line arguments
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> createPreview().setVisible(true));
     }

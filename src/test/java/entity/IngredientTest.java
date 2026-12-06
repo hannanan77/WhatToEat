@@ -1,15 +1,15 @@
 package entity;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class IngredientTest {
 
@@ -38,7 +38,7 @@ class IngredientTest {
     }
 
     @Test
-    void recoversAWholeNumberAndLegacyFractionAsOneMeasurement() {
+    void recoversWholeNumberAndLegacyFractionAsOneMeasurement() {
         final Ingredient saved = new Ingredient("Rice", 2.0, "– 1/2 cups");
         final Ingredient recovered = saved.recoverSavedMixedMeasure();
         assertEquals("Rice", recovered.getName());
@@ -62,7 +62,7 @@ class IngredientTest {
     }
 
     @Test
-    void legacyRecoveryRequiresAKnownWholeNumber() {
+    void legacyRecoveryRequiresKnownWholeNumber() {
         final Ingredient unknown = new Ingredient("Rice", null, "- 1/2 cups");
         final Ingredient alreadyFractional = new Ingredient("Rice", 1.5, "- 1/2 cups");
         assertSame(unknown, unknown.recoverSavedMixedMeasure());

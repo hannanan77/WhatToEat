@@ -1,12 +1,11 @@
 package use_case.view_nutrition;
 
+import entity.Ingredient;
 import java.util.DoubleSummaryStatistics;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
-import entity.Ingredient;
 
 /** Resolves ingredient measurements into grams for Nutrition calculations. */
 public final class IngredientWeightResolver {
@@ -28,6 +27,7 @@ public final class IngredientWeightResolver {
 
     /**
      * Creates a resolver for the supplied source of nutrition references.
+     *
      * @param dataAccess provides reference weights
      */
     public IngredientWeightResolver(
@@ -37,6 +37,7 @@ public final class IngredientWeightResolver {
 
     /**
      * Prepares the measurement and portion requirements before lookup.
+     *
      * @param recipeId identifies the recipe for recipe-specific references
      * @param original ingredient before measurement normalization
      * @param knownServings explicit or inferred count, or null if unknown
@@ -75,6 +76,7 @@ public final class IngredientWeightResolver {
 
     /**
      * Resolves a requested portion using the selected food and references.
+     *
      * @param prepared measurement and requested portion
      * @param nutritionResult data for the selected food, if available
      * @return the resolved measurement, or the original if unresolved
