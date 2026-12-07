@@ -63,6 +63,65 @@ class WeeklyMealPlanPersistenceTest {
     }
 
     @Test
+    void rejectsIncompleteOrInvalidAssignmentsWithoutChangingPlan() {
+        WeeklyMealPlanViewModel model = new WeeklyMealPlanViewModel();
+        WeeklyMealPlanInteractor interactor = new WeeklyMealPlanInteractor(
+                new MealPlan(MONDAY), new WeeklyMealPlanPresenter(model));
+        interactor.addEntry(new WeeklyMealPlanInputData(WEDNESDAY, "Dinner", "soup"));
+        List<String> original = List.of(WEDNESDAY + " | Dinner | soup");
+
+        interactor.addEntry(new WeeklyMealPlanInputData(null, "Dinner", "pasta"));
+        assertEquals("Please enter a meal date.", model.getMessage());
+        assertEquals(original, model.getEntries());
+
+        interactor.addEntry(new WeeklyMealPlanInputData(WEDNESDAY, "Dinner", " "));
+        assertEquals("Please select a recipe.", model.getMessage());
+        assertEquals(original, model.getEntries());
+
+        interactor.addEntry(new WeeklyMealPlanInputData(WEDNESDAY, "Snack", "pasta"));
+        assertEquals("Meal type must be Breakfast, Lunch, or Dinner.", model.getMessage());
+        assertEquals(original, model.getEntries());
+    }
+
+    @Test
+    void loadsAndClearsInMemoryButReportsThatExplicitSaveNeedsStorage() {
+        MealPlan plan = new MealPlan(MONDAY);
+        plan.addEntry(new MealPlanEntry(LocalDate.parse(WEDNESDAY), "Dinner", "soup"));
+        WeeklyMealPlanViewModel model = new WeeklyMealPlanViewModel();
+        WeeklyMealPlanInteractor interactor = new WeeklyMealPlanInteractor(
+                plan, new WeeklyMealPlanPresenter(model));
+
+        interactor.loadPlan();
+        List<String> original = List.of(WEDNESDAY + " | Dinner | soup");
+        assertEquals(original, model.getEntries());
+
+        interactor.savePlan();
+        assertEquals("Meal plan storage is unavailable.", model.getMessage());
+        assertEquals(original, model.getEntries());
+
+        interactor.clearPlan();
+        assertEquals("Weekly plan cleared.", model.getMessage());
+        interactor.loadPlan();
+        assertTrue(model.getEntries().isEmpty());
+    }
+
+    @Test
+    void explicitlySavesTheCurrentPlanToStorage() throws IOException {
+        MealPlan plan = new MealPlan(MONDAY);
+        LocalDate day = LocalDate.parse(WEDNESDAY);
+        plan.addEntry(new MealPlanEntry(day, "Dinner", "soup"));
+        FileWeeklyMealPlanDataAccess storage = new FileWeeklyMealPlanDataAccess(directory);
+        WeeklyMealPlanViewModel model = new WeeklyMealPlanViewModel();
+        WeeklyMealPlanInteractor interactor = new WeeklyMealPlanInteractor(
+                plan, new WeeklyMealPlanPresenter(model), storage);
+
+        interactor.savePlan();
+
+        assertEquals("Weekly meal plan saved.", model.getMessage());
+        assertEquals("soup", storage.load(MONDAY).getEntry(day, "Dinner").getRecipeId());
+    }
+
+    @Test
     void movesMealsToTheSameWeekdayAndProtectsAnExistingDestination() throws Exception {
         FileWeeklyMealPlanDataAccess storage = new FileWeeklyMealPlanDataAccess(directory);
         MealPlan original = new MealPlan(MONDAY);

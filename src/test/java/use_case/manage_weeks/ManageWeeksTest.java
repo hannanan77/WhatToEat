@@ -10,8 +10,10 @@ import interface_adapter.manage_weeks.ManageWeeksViewModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -114,6 +116,51 @@ class ManageWeeksTest {
             assertTrue(failure.get().warning);
             assertEquals(MONDAY, model.getWeeks().selected);
             assertTrue(storage.savedWeeks().containsAll(List.of(MONDAY, destination)));
+        } finally {
+            preferences.removeNode();
+        }
+    }
+
+    @Test
+    void reportsStorageFailuresAndKeepsTheVisibleWeeks() throws Exception {
+        Preferences preferences = temporaryPreferences();
+        try {
+            FileWeeklyMealPlanDataAccess storage = new FileWeeklyMealPlanDataAccess(directory) {
+                @Override
+                public List<LocalDate> savedWeeks() throws IOException {
+                    throw new IOException("Could not list plans");
+                }
+
+                @Override
+                public void moveWeek(LocalDate source, MealPlan moved) throws IOException {
+                    throw new IOException("Could not move plan");
+                }
+
+                @Override
+                public void delete(LocalDate week) throws IOException {
+                    throw new IOException("Could not delete plan");
+                }
+            };
+            ManageWeeksViewModel model = new ManageWeeksViewModel();
+            List<String> errors = new ArrayList<>();
+            model.addPropertyChangeListener(event -> {
+                if ("failure".equals(event.getPropertyName())) {
+                    errors.add(((ManageWeeksViewModel.FailureMessage) event.getNewValue()).message);
+                }
+            });
+            ManageWeeksController controller = controller(storage, preferences, model);
+            controller.load();
+            ManageWeeksOutputData before = model.getWeeks();
+            assertEquals(MONDAY, before.selected);
+
+            controller.move(MONDAY, MONDAY.plusWeeks(3));
+            controller.delete(MONDAY);
+
+            assertEquals(List.of("Some saved weeks could not be loaded.",
+                    "Could not move the saved meal plan.",
+                    "Could not delete the weekly meal plan."), errors);
+            assertSame(before, model.getWeeks());
+            assertEquals("", preferences.get(MONDAY.toString(), ""));
         } finally {
             preferences.removeNode();
         }
