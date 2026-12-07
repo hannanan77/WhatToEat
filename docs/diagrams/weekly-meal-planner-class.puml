@@ -1,0 +1,136 @@
+@startuml weekly-meal-planner-class
+!pragma layout elk
+title Weekly Meal Planner
+set separator none
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam linetype polyline
+hide empty members
+
+package "view" #F4F7FB {
+  class WeeklyMealPlanView {
+    -refresh()
+  }
+  class WeeklyPlannerView
+}
+
+package "interface_adapter.weekly_meal_plan" #E7F6EA {
+  class WeeklyMealPlanController {
+    +addEntry(date, mealType, recipeId)
+    +loadRecipeChoices()
+  }
+  class WeeklyMealPlanPresenter {
+    +prepareSuccessView(outputData)
+    +prepareFailView(errorMessage)
+  }
+  class WeeklyMealPlanViewModel {
+    +showSuccess(entries, assignments, message)
+    +showError(errorMessage)
+  }
+}
+
+package "interface_adapter.manage_weeks" #E7F6EA {
+  class ManageWeeksController {
+    +addOrRestore(week)
+    +move(source, destination)
+    +delete(week)
+  }
+  class ManageWeeksPresenter {
+    +showWeeks(weeks)
+    +showFailure(failure)
+  }
+  class ManageWeeksViewModel
+}
+
+package "use_case.weekly_meal_plan" #FDEBD8 {
+  interface WeeklyMealPlanInputBoundary {
+    +addEntry(inputData)
+    +clearPlan()
+  }
+  interface WeeklyMealPlanOutputBoundary {
+    +prepareSuccessView(outputData)
+    +prepareFailView(errorMessage)
+  }
+  interface WeeklyMealPlanDataAccessInterface {
+    +load(weekStartDate)
+    +save(mealPlan)
+  }
+  interface RecipeChoiceReader {
+    +load()
+  }
+  class WeeklyMealPlanInteractor {
+    +addEntry(inputData)
+    -persistPlan(candidate, successMessage, failureMessage)
+  }
+}
+
+package "use_case.manage_weeks" #FDEBD8 {
+  interface ManageWeeksInputBoundary {
+    +select(week)
+    +move(source, destination)
+    +delete(week)
+  }
+  interface ManageWeeksOutputBoundary {
+    +showWeeks(weeks)
+    +showFailure(failure)
+  }
+  interface WeekPlanStore {
+    +savedWeeks()
+    +moveWeek(source, destination)
+    +delete(week)
+  }
+  interface WeekVisibilityStore {
+    +visibilityOf(date)
+    +store(date, visibility)
+  }
+  class ManageWeeksInteractor {
+    +load()
+    +move(source, destination)
+  }
+}
+
+package "data_access" #E7EEF8 {
+  class FileWeeklyMealPlanDataAccess
+  class PreferencesWeekVisibilityStore
+  class SavedRecipeChoices
+}
+
+package "entity" #FFF8DC {
+  class MealPlan {
+    +addEntry(entry)
+    +replaceEntry(entry)
+    +movedTo(destination)
+  }
+  class MealPlanEntry
+}
+
+WeeklyPlannerView ..> WeeklyMealPlanView
+WeeklyMealPlanView ..> WeeklyMealPlanController
+WeeklyMealPlanView ..> WeeklyMealPlanViewModel
+WeeklyMealPlanController ..> WeeklyMealPlanInputBoundary
+WeeklyMealPlanInteractor ..|> WeeklyMealPlanInputBoundary
+WeeklyMealPlanInteractor ..> WeeklyMealPlanOutputBoundary
+WeeklyMealPlanInteractor ..> WeeklyMealPlanDataAccessInterface
+WeeklyMealPlanInteractor ..> RecipeChoiceReader
+WeeklyMealPlanInteractor ..> MealPlan
+WeeklyMealPlanPresenter ..|> WeeklyMealPlanOutputBoundary
+WeeklyMealPlanPresenter ..> WeeklyMealPlanViewModel
+
+WeeklyPlannerView ..> ManageWeeksController
+WeeklyPlannerView ..> ManageWeeksViewModel
+ManageWeeksController ..> ManageWeeksInputBoundary
+ManageWeeksInteractor ..|> ManageWeeksInputBoundary
+ManageWeeksInteractor ..> ManageWeeksOutputBoundary
+ManageWeeksInteractor ..> WeekPlanStore
+ManageWeeksInteractor ..> WeekVisibilityStore
+ManageWeeksPresenter ..|> ManageWeeksOutputBoundary
+ManageWeeksPresenter ..> ManageWeeksViewModel
+
+FileWeeklyMealPlanDataAccess ..|> WeeklyMealPlanDataAccessInterface
+FileWeeklyMealPlanDataAccess ..|> WeekPlanStore
+PreferencesWeekVisibilityStore ..|> WeekVisibilityStore
+SavedRecipeChoices ..|> RecipeChoiceReader
+MealPlan --> "0..*" MealPlanEntry
+@enduml
