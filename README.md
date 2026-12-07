@@ -76,7 +76,165 @@ As a user, I want to assign recipes to meals throughout the week so that I can o
 
 **Success Outcome:** The user finds a recipe and views its ingredients and cooking instructions.
 
+**Class diagram**
 
+`RecipeLibraryAssembly` wires this use case. It receives `RecipeLibraryDataAccessInterface`, `OnlineRecipeGateway`, and `RecipeImageCache`. `Main` supplies `FileRecipeLibraryDataAccess`, `TheMealDbGateway`, and `LocalRecipeImageCache`. `ResolveSelectedRecipe` has no input boundary; its controller depends on the concrete interactor.
+
+```mermaid
+classDiagram
+    direction TB
+
+    class RecipesPanel
+    class RecipeCard
+    class RecipeBrowserViewModel
+    class RecipeSelectionResolver {
+        <<interface>>
+        +resolve()
+    }
+
+    class BrowseSavedRecipesController
+    class SearchOnlineRecipesController
+    class ImportRecipeController
+    class DeleteRecipeController
+    class ResolveSelectedRecipeController
+
+    class BrowseSavedRecipesPresenter
+    class SearchOnlineRecipesPresenter
+    class ImportRecipePresenter
+    class DeleteRecipePresenter
+
+    class BrowseSavedRecipesInputBoundary {
+        <<interface>>
+        +execute()
+    }
+    class SearchOnlineRecipesInputBoundary {
+        <<interface>>
+        +execute(inputData)
+    }
+    class ImportRecipeInputBoundary {
+        <<interface>>
+        +execute(inputData)
+    }
+    class DeleteRecipeInputBoundary {
+        <<interface>>
+        +execute(inputData)
+    }
+
+    class BrowseSavedRecipesOutputBoundary {
+        <<interface>>
+    }
+    class SearchOnlineRecipesOutputBoundary {
+        <<interface>>
+    }
+    class ImportRecipeOutputBoundary {
+        <<interface>>
+    }
+    class DeleteRecipeOutputBoundary {
+        <<interface>>
+    }
+
+    class BrowseSavedRecipesInteractor
+    class SearchOnlineRecipesInteractor
+    class ImportRecipeInteractor
+    class DeleteRecipeInteractor
+    class ResolveSelectedRecipeInteractor {
+        +resolve(recipeId, externalMealId)
+    }
+
+    class RecipeLibraryDataAccessInterface {
+        <<interface>>
+        +findAll()
+        +findById(id)
+        +existsBySourceId(sourceId)
+        +saveImported(recipe, sourceId, category, attribution)
+        +delete(recipeId)
+    }
+    class OnlineRecipeGateway {
+        <<interface>>
+        +searchByName(name)
+        +findByMealId(mealId)
+    }
+    class RecipeImageCache {
+        <<interface>>
+        +cache(recipeId, remoteUrl)
+    }
+
+    class FileRecipeLibraryDataAccess
+    class TheMealDbGateway
+    class TheMealDbRecipeMapper
+    class IngredientMeasureParser
+    class LocalRecipeImageCache
+
+    class Recipe
+    class Ingredient
+    class RecipeLibraryRecord
+    class OnlineRecipe {
+        +toRecipe(imageUrl) Recipe
+    }
+
+    RecipesPanel *-- RecipeCard
+    RecipesPanel --> RecipeBrowserViewModel
+    RecipesPanel --> RecipeSelectionResolver
+    ResolveSelectedRecipeController ..|> RecipeSelectionResolver
+
+    RecipesPanel --> BrowseSavedRecipesController
+    RecipesPanel --> SearchOnlineRecipesController
+    RecipesPanel --> ImportRecipeController
+    RecipesPanel --> DeleteRecipeController
+
+    BrowseSavedRecipesController --> BrowseSavedRecipesInputBoundary
+    BrowseSavedRecipesController --> RecipeBrowserViewModel
+    SearchOnlineRecipesController --> SearchOnlineRecipesInputBoundary
+    SearchOnlineRecipesController --> SearchOnlineRecipesPresenter
+    SearchOnlineRecipesController --> RecipeBrowserViewModel
+    ImportRecipeController --> ImportRecipeInputBoundary
+    ImportRecipeController --> RecipeBrowserViewModel
+    DeleteRecipeController --> DeleteRecipeInputBoundary
+    DeleteRecipeController --> RecipeBrowserViewModel
+    ResolveSelectedRecipeController --> ResolveSelectedRecipeInteractor
+
+    BrowseSavedRecipesInteractor ..|> BrowseSavedRecipesInputBoundary
+    SearchOnlineRecipesInteractor ..|> SearchOnlineRecipesInputBoundary
+    ImportRecipeInteractor ..|> ImportRecipeInputBoundary
+    DeleteRecipeInteractor ..|> DeleteRecipeInputBoundary
+
+    BrowseSavedRecipesPresenter ..|> BrowseSavedRecipesOutputBoundary
+    SearchOnlineRecipesPresenter ..|> SearchOnlineRecipesOutputBoundary
+    ImportRecipePresenter ..|> ImportRecipeOutputBoundary
+    DeleteRecipePresenter ..|> DeleteRecipeOutputBoundary
+
+    BrowseSavedRecipesPresenter --> RecipeBrowserViewModel
+    SearchOnlineRecipesPresenter --> RecipeBrowserViewModel
+    ImportRecipePresenter --> RecipeBrowserViewModel
+    DeleteRecipePresenter --> RecipeBrowserViewModel
+
+    BrowseSavedRecipesInteractor --> BrowseSavedRecipesOutputBoundary
+    BrowseSavedRecipesInteractor --> RecipeLibraryDataAccessInterface
+    SearchOnlineRecipesInteractor --> SearchOnlineRecipesOutputBoundary
+    SearchOnlineRecipesInteractor --> OnlineRecipeGateway
+    SearchOnlineRecipesInteractor --> RecipeLibraryDataAccessInterface
+    ImportRecipeInteractor --> ImportRecipeOutputBoundary
+    ImportRecipeInteractor --> OnlineRecipeGateway
+    ImportRecipeInteractor --> RecipeLibraryDataAccessInterface
+    ImportRecipeInteractor --> RecipeImageCache
+    DeleteRecipeInteractor --> DeleteRecipeOutputBoundary
+    DeleteRecipeInteractor --> RecipeLibraryDataAccessInterface
+    ResolveSelectedRecipeInteractor --> RecipeLibraryDataAccessInterface
+    ResolveSelectedRecipeInteractor --> OnlineRecipeGateway
+
+    FileRecipeLibraryDataAccess ..|> RecipeLibraryDataAccessInterface
+    TheMealDbGateway ..|> OnlineRecipeGateway
+    LocalRecipeImageCache ..|> RecipeImageCache
+    TheMealDbGateway ..> TheMealDbRecipeMapper
+    TheMealDbRecipeMapper ..> IngredientMeasureParser
+
+    RecipeLibraryRecord *-- Recipe
+    Recipe "1" o-- "*" Ingredient
+    OnlineRecipe o-- "*" Ingredient
+    OnlineRecipe ..> Recipe : toRecipe
+    FileRecipeLibraryDataAccess ..> RecipeLibraryRecord
+    TheMealDbRecipeMapper ..> OnlineRecipe
+```
 
 ### Use Case 2 — Add a Recipe
 
