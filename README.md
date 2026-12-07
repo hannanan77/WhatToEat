@@ -15,22 +15,23 @@
 ### Domain
 Food & Cooking / Lifestyle
 
-WhatToEat is a Java-based recipe management application designed to help users discover recipes, create and save their own recipes, view nutritional information, and plan weekly meals.
+### Specification
 
-The application aims to simplify everyday cooking decisions through an organized and user-friendly interface.
+WhatToEat is a recipe management application that allows users to search for recipes, browse their recipe collection, and create and save their own recipes for future use. Recipes include ingredients, their quantities, and cooking instructions. Users can view the nutritional information of a recipe, including estimated values when necessary. They can also create, save, and manage weekly meal plans by assigning recipes to breakfast, lunch, or dinner on specific days, with the option to export their plans as PDFs.
+
 
 ---
 
 ## User Stories
 
 ### User Story 1 — Search and Browse Recipes
-As a user, I want to browse popular recipes and search for recipes by name or ingredient so that I can quickly discover dishes I would like to prepare.
+As a user, I want to browse and search for recipes by names so that I can quickly discover dishes I would like to prepare.
 
 ### User Story 2 — Add a Recipe
 As a home cook, I want to add and save my own recipes so that I can access them again later.
 
 ### User Story 3 — View Recipe Nutrition
-As a home cook, I want to view the estimated nutritional information of a selected recipe so that I can make better dietary choices.
+As a home cook, I want to view the nutritional information of a selected recipe so that I can make better dietary choices.
 
 ### User Story 4 — Weekly Meal Planner
 As a user, I want to assign recipes to meals throughout the week so that I can organize what I will cook.
@@ -41,37 +42,78 @@ As a user, I want to assign recipes to meals throughout the week so that I can o
 
 ### Use Case 1 — Search and Browse Recipes
 
-**Main Success Scenario:**
-  1. The user opens the application and browses popular recipe cards.
-  2. The user selects a recipe or searches by recipe name or ingredient.
-  3. The application displays matching recipes using local data and the TheMealDB API.
-  4. The user selects a recipe to view its ingredients and cooking instructions.
-  5. Recipes added by users can also be searched and viewed.
+**Name:** Search and Browse Recipes
 
-**Alternative Scenarios:**
-  - No matching recipes are found.
-  - The search input is empty.
-  - The API request fails.
+**Primary Actor:** User
+
+**Preconditions:**
+- The application is available to the user.
+
+**Trigger:** The user chooses to browse or search for recipes.
+
+**Main Success Scenario:**
+
+1. The system presents available recipes.
+2. The user enters a recipe name to search for recipes.
+3. The system presents matching recipes.
+4. The user selects a recipe.
+5. The system presents the recipe's ingredients and cooking instructions.
+
+**Extensions:**
+
+**2a. The user chooses to browse without searching.**
+- The user selects a recipe from the available recipes.
+- The use case continues at Step 5.
+
+**2b. The search input is empty.**
+- The system informs the user that search criteria are required.
+
+**3a. No matching recipes are found.**
+- The system informs the user that no matching recipes are available.
+
+**3b. The recipe information cannot be retrieved.**
+- The system informs the user of the failure.
+
+**Success Outcome:** The user finds a recipe and views its ingredients and cooking instructions.
+
+
 
 ### Use Case 2 — Add a Recipe
 
+**Name:** Add a Recipe
+
+**Primary Actor:** Home cook
+
+**Preconditions:**
+- The application is available to the user.
+
+**Trigger:** The user chooses to add a recipe.
+
 **Main Success Scenario:**
-  1. The system displays a form for adding a recipe.
-  2. The user enters the recipe title, ingredients, and cooking instructions.
-  3. The user selects ingredient quantities and the number of servings using numeric spinner controls, and selects units from predefined options. The controls restrict selections to valid values.
-  4. The user clicks “Save”.
-  5. The system checks that the title is not blank and that at least one ingredient and one cooking instruction have been provided.
-  6. The system creates and persistently saves the recipe.
-  7. The system displays a success message and shows the new recipe in My Recipes.
 
-**Alternative Scenarios:**
-  - The user clicks “Cancel” instead of “Save”:
-    - The system closes the form without creating or saving a recipe.
-  - Required information is missing:
-    - The system displays an error identifying the missing information and preserves the entered data so the user can complete the form and save again.
-  - The recipe cannot be saved:
-    - The system displays an error message and preserves the entered data so the user can retry.
+1. The system requests the recipe's information.
+2. The user provides the recipe title, ingredients, ingredient quantities and units, cooking instructions, and number of servings.
+3. The user confirms the recipe information.
+4. The system validates the provided information.
+5. The system creates and saves the recipe.
+6. The system confirms that the recipe has been saved and makes it available in the user's recipe collection.
 
+**Extensions:**
+
+**2a. The user chooses to modify the cooking instructions.**
+- The user adds or removes cooking steps.
+- The user may undo the addition or removal of a step.
+- At least one cooking step must remain.
+
+**4a. Required information is missing or invalid.**
+- The system identifies the problem.
+- The entered information is preserved so that the user can make corrections.
+
+**5a. The recipe cannot be saved.**
+- The system informs the user of the failure.
+- The entered information is preserved so that the user can retry.
+
+**Success Outcome:** The new recipe is saved and can be accessed again later.
 
 
 ### Use Case 3 — View Recipe Nutrition
@@ -86,59 +128,133 @@ As a user, I want to assign recipes to meals throughout the week so that I can o
 
 **Trigger:** The user requests to view the recipe's nutritional information.
 
-**Success Outcome:** The system displays estimated calories, protein, carbohydrates, and fat for the recipe, including per-serving values when available.
-
 **Main Success Scenario:**
-1. The user requests nutritional information for a selected recipe.
-2. The system identifies the recipe's ingredients and quantities.
-3. The system obtains nutritional information for each ingredient.
-4. The system calculates the estimated nutritional values.
-5. The system displays the results, including per-serving values and clearly labeled estimates.
+
+1. The user requests nutritional information for the selected recipe.
+2. The system identifies the recipe's ingredients, quantities, and serving information.
+3. The system obtains nutritional information for the ingredients.
+4. The system calculates the nutritional contribution of each ingredient, the total nutritional values of the recipe, and per-serving values when possible.
+5. The system presents the nutritional breakdown, including calories, protein, carbohydrates, and fat, with estimated values clearly identified.
 
 **Extensions:**
 
-**2a. An ingredient quantity is missing or cannot be determined.**
-- The system identifies the ingredient and indicates that the nutritional information is incomplete.
+**2a. An ingredient's weight cannot be directly determined.**
+- The system estimates the weight when sufficient reference information is available and labels the estimate accordingly.
+- Otherwise, the system identifies the unavailable information.
+
+**2b. The recipe does not provide a serving count.**
+- The system estimates or assumes a serving count when appropriate and clearly indicates its source.
 
 **3a. Nutritional information is unavailable for an ingredient.**
-- The system displays "Not Available" for the missing information and labels any incomplete totals accordingly.
+- The system displays "Not Available" for the missing information and identifies incomplete nutritional totals.
 
-**3b. Nutritional information cannot be retrieved.**
-- The system informs the user that nutritional information is temporarily unavailable.
+**3b. The nutritional calculation cannot be completed.**
+- The system informs the user of the failure.
 - The use case ends.
 
-**5a. The recipe has no valid serving count.**
-- The system displays total nutritional values without per-serving values.
+**4a. No serving count can be determined or reasonably assumed.**
+- The system presents the recipe's total nutritional values without per-serving values.
 
-### Use Case 4 — Weekly Meal Planner
+**Success Outcome:** The user can view the recipe's nutritional information, including individual ingredient contributions, total nutritional values, and per-serving values when available. Estimated and unavailable information is clearly identified.
+
+
+### Use Case 4A — Plan Weekly Meals
+
+**Name:** Plan Weekly Meals
+
+**Related User Story:** User Story 4 — Weekly Meal Planner
+
+**Primary Actor:** User
+
+**Preconditions:**
+- A weekly plan has been selected.
+
+**Trigger:** The user chooses to assign or replace a recipe for a meal, clear the weekly plan, or export the plan.
 
 **Main Success Scenario:**
-  1. The user opens the Weekly Meal Planner and selects a week.
-  2. The user picks a saved recipe for a meal slot. The planner displays the assignment and saves it locally.
-  3. The user can replace an assignment, clear the week, or export the calendar as a PDF.
-  4. The planner loads saved assignments when the user returns to the week after restarting.
 
-**Alternative Scenarios:**
+1. The user selects a day and meal within the weekly plan.
+2. The system presents the available saved recipes.
+3. The user selects a recipe.
+4. The system updates and saves the meal assignment.
+5. The system presents the updated weekly meal plan.
 
-- The user can add, hide, restore, reschedule, or delete a week. Hiding retains assignments. Deleting a week asks for confirmation.
-- Moving a week keeps assignments on their relative days. A destination with an existing saved plan is rejected.
-- If a change cannot be saved, the planner keeps the previously saved assignments and lets the user try again.
-- If an existing plan cannot be loaded, the planner blocks edits and saving until the user successfully retries loading. A week with no saved file opens as an empty plan.
+**Extensions:**
 
-See the [Weekly Meal Planner design](docs/weekly-meal-planner.md) for the dependency and sequence diagrams.
+**1a. The user chooses to clear the weekly meal plan.**
+- The system requests confirmation.
+- If confirmed, the system removes all meal assignments for the selected week and saves the updated plan.
+- Otherwise, the existing assignments remain unchanged.
+- The use case ends.
 
+**1b. The user chooses to export the weekly meal plan.**
+- The system exports the selected weekly meal plan as a PDF.
+- If the export fails, the system informs the user of the failure.
+- The use case ends.
+
+**2a. No saved recipes are available.**
+- The system indicates that no recipes are available for assignment.
+
+**3a. The user cancels the recipe selection.**
+- The existing meal assignment remains unchanged.
+- The use case ends.
+
+**4a. The meal assignment cannot be saved.**
+- The system informs the user of the failure.
+- The previously saved assignments remain unchanged.
+
+**Success Outcome:** The selected recipe is assigned to the specified meal and the updated weekly plan is saved.
+
+
+### Use Case 4B — Manage Weekly Plans
+
+**Name:** Manage Weekly Plans
+
+**Related User Story:** User Story 4 — Weekly Meal Planner
+
+**Primary Actor:** User
+
+**Preconditions:**
+- The weekly meal planner is available to the user.
+
+**Trigger:** The user chooses to manage a weekly plan.
+
+**Main Success Scenario:**
+
+1. The system presents the available weekly plans.
+2. The user chooses to create, move, hide, restore, or delete a weekly plan.
+3. The user provides the required information or confirmation.
+4. The system performs the requested operation and saves the relevant changes.
+5. The system presents the updated weekly plans.
+
+**Extensions:**
+
+**3a. The user cancels the operation.**
+- The existing weekly plans remain unchanged.
+- The use case ends.
+
+**4a. The requested operation cannot be completed.**
+- The system informs the user of the failure.
+
+**4b. The destination week already contains a saved plan.**
+- The system informs the user that the weekly plan cannot be moved to the selected week.
+- The existing weekly plans remain unchanged.
+
+**Success Outcome:** The requested weekly plan management operation is completed and the updated plans are available to the user.
+
+---
 ---
 
 ## Minimal Viable Product (MVP)
 
-| Team Member | MVP Use Case |
-|-------------|--------------|
-| Jiahuan He | Add Recipe |
-| Qianhui Yang | View Recipe Nutrition |
-| Baojie Geng | Plan weekly meal |
-| Jingcheng Yu | Browse and Search Recipes |
+| Team Member  | MVP Use Case                           |
+|--------------|----------------------------------------|
+| Jiahuan He   | Add Recipe                             |
+| Qianhui Yang | View Recipe Nutrition                  |
+| Baojie Geng  | Plan Weekly Meals, Manage Weekly Plans |
+| Jingcheng Yu | Browse and Search Recipes              |
 
-The MVP consists of four core use cases: Browse and Search Recipes, Add a Recipe, View Recipe Nutrition, and Weekly Meal Planner.
+The MVP consists of four core user stories and five associated use cases.
 
 ---
 
@@ -146,58 +262,83 @@ The MVP consists of four core use cases: Browse and Search Recipes, Add a Recipe
 
 ### Entity 1 — Recipe
 
+Represents a recipe containing the information needed to prepare a dish.
+
 **Instance Variables:**
-- id: String
-- name: String
-- ingredients: List<Ingredient>
-- instructions: List<String>
-- imageUrl: String
-- servings: Integer
+
+- `id: String`
+- `name: String`
+- `ingredients: List<Ingredient>`
+- `instructions: List<String>`
+- `imageUrl: String`
+- `servings: Integer`
 
 **Methods:**
-- getId(): String
-- getName(): String
-- getIngredients(): List<Ingredient>
-- getInstructions(): List<String>
-- getImageUrl(): String
-- getServings(): Integer
+
+- `getId(): String`
+- `getName(): String`
+- `getIngredients(): List<Ingredient>`
+- `getInstructions(): List<String>`
+- `getImageUrl(): String`
+- `getServings(): Integer`
+
 
 ### Entity 2 — Ingredient
 
+Represents an ingredient in a recipe, including its quantity and unit of measurement.
+
 **Instance Variables:**
-- name: String 
-- quantity: Double 
-- unit: String
+
+- `name: String`
+- `quantity: Double`
+- `unit: String`
 
 **Methods:**
-- getName(): String
-- getQuantity(): Double
-- getUnit(): String
-- hasKnownQuantity(): boolean
+
+- `getName(): String`
+- `getQuantity(): Double`
+- `getUnit(): String`
+- `hasKnownQuantity(): boolean`
+- `getNormalizedUnit(): String`
+- `getWeightInGrams(): Double`
+
 
 ### Entity 3 — MealPlan
 
+Represents a weekly meal plan containing recipes assigned to specific days and meals.
+
 **Instance Variables:**
-- weekStartDate: LocalDate
-- entries: List<MealPlanEntry>
+
+- `weekStartDate: LocalDate`
+- `entries: List<MealPlanEntry>`
 
 **Methods:**
-- getWeekStartDate(): LocalDate
-- getEntries(): List<MealPlanEntry>
-- assignRecipe(entry: MealPlanEntry): void
-- removeAssignment(date: LocalDate, mealType: String): void
+
+- `getWeekStartDate(): LocalDate`
+- `getEntries(): List<MealPlanEntry>`
+- `addEntry(entry: MealPlanEntry): void`
+- `removeEntry(date: LocalDate, mealType: String): boolean`
+- `replaceEntry(entry: MealPlanEntry): void`
+- `getEntry(date: LocalDate, mealType: String): MealPlanEntry`
+- `movedTo(destination: LocalDate): MealPlan`
+
 
 ### Entity 4 — MealPlanEntry
 
+Represents the assignment of a recipe to a specific date and meal type.
+
 **Instance Variables:**
-- date: LocalDate
-- mealType: String
-- recipeId: String
+
+- `date: LocalDate`
+- `mealType: String`
+- `recipeId: String`
 
 **Methods:**
-- getDate(): LocalDate
-- getMealType(): String
-- getRecipeId(): String
+
+- `getDate(): LocalDate`
+- `getMealType(): String`
+- `getRecipeId(): String`
+
 
 ---
 
@@ -209,7 +350,7 @@ The MVP consists of four core use cases: Browse and Search Recipes, Add a Recipe
 
 **How it is used in the program:**
 
-TheMealDB will be used to search for recipes and retrieve recipe information, including names, ingredients, cooking instructions, and images.
+TheMealDB is used to search for recipes by name and retrieve recipe information, including ingredients, quantities, cooking instructions, and images.
 
 ### API 2: USDA FoodData Central
 
@@ -217,11 +358,12 @@ TheMealDB will be used to search for recipes and retrieve recipe information, in
 
 **How it is used in the program:**
 
-USDA FoodData Central will provide nutritional data for ingredients. The application will calculate estimated calories, protein, carbohydrates, and fat based on ingredient quantities.
+USDA FoodData Central provides nutritional data per 100 grams of an ingredient and portion weight information when available. The application uses this data to calculate calories, protein, carbohydrates, and fat for individual ingredients, entire recipes, and individual servings.
 
-The desktop app and `app.nutrition.LiveNutritionPreview` use the shared USDA proxy by default. No personal USDA API key is required. Set `USDA_PROXY_URL` only to use a different compatible proxy. `app.nutrition.ViewNutritionPreview` uses offline sample data.
+When ingredient weights or serving counts are unavailable, reference weights or reasonable estimates may be used. Estimated and unavailable nutritional values are clearly identified.
 
-For ingredients without explicit weight measurements, documented reference weights may be used. Estimated values will be labeled accordingly.
+The application accesses USDA FoodData Central through a shared proxy, so no personal USDA API key is required. Set `USDA_PROXY_URL` only to use a different compatible proxy.
+
 
 ---
 
@@ -241,12 +383,16 @@ To be added.
 
 ## How to Run
 
-To be added after implementation.
+1. Clone the repository and open it in IntelliJ IDEA.
+2. Use JDK 11 or later and load the Maven dependencies.
+3. Run `src/main/java/app/Main.java`.
+
+An internet connection is required for API-based features. No personal API key is needed.
 
 ---
 
 ## Notes
 
+- Reference weights are used when exact ingredient weights cannot be determined, and estimated values are clearly labeled.
 - Potential future features include shopping list generation and food allergy filtering.
-- Nutritional information will be presented as an estimate rather than an exact measurement.
 
