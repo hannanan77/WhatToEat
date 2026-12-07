@@ -535,12 +535,14 @@ The application accesses USDA FoodData Central through a shared proxy, so no per
 
 - [Add Recipe — UML Class Diagram](docs/images/add_recipe_uml.png)
 - [Search and Browse Recipes — UML Class Diagram](docs/images/search-browse-recipes-class.svg)
+- [View Nutrition — UML Class Diagram](docs/images/view-nutrition-class.svg)
 - [Weekly Meal Planner — UML Class Diagram](docs/images/weekly-meal-planner-class.svg)
 
 ### Sequence Diagrams
 
 - [Add Recipe: saving and result presentation](docs/add-recipe-sequence.md)
 - [Search and Browse Recipes — Sequence Diagram](docs/search-browse-recipes-sequence.md)
+- [View Nutrition — Sequence Diagram](docs/view-nutrition-sequence.md)
 - [Weekly Meal Planner — Sequence Diagram](docs/weekly-meal-planner-sequence.md)
 
 ---
