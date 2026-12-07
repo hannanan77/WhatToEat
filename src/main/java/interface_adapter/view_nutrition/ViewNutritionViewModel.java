@@ -5,7 +5,6 @@ import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-
 import use_case.view_nutrition.ViewNutritionOutputData;
 
 /**
@@ -38,6 +37,11 @@ public class ViewNutritionViewModel {
     private String retryLookupMessage;
     private long activeRequestId;
 
+    /**
+     * Registers a listener for changes to the nutrition display state.
+     *
+     * @param listener listener to notify
+     */
     public void addPropertyChangeListener(PropertyChangeListener listener) {
         propertyChangeSupport.addPropertyChangeListener(listener);
     }
@@ -74,6 +78,11 @@ public class ViewNutritionViewModel {
         return dataAvailable;
     }
 
+    /**
+     * Reports whether any values in the current result are estimated.
+     *
+     * @return true when the current result contains an estimate
+     */
     public synchronized boolean containsEstimates() {
         return containsEstimates;
     }
@@ -88,6 +97,7 @@ public class ViewNutritionViewModel {
 
     /**
      * Indicates whether a displayed partial result can be retried.
+     *
      * @return true when an ingredient lookup or portion request failed
      */
     public synchronized boolean hasRetryableLookup() {
@@ -96,6 +106,7 @@ public class ViewNutritionViewModel {
 
     /**
      * Publishes display values if the result belongs to the active request.
+     *
      * @param result completed nutrition request
      * @param formattedServings displayed serving count
      * @param formattedTotals displayed recipe totals
@@ -156,6 +167,7 @@ public class ViewNutritionViewModel {
 
     /**
      * Identifies results that can be reused when the dialog reopens.
+     *
      * @return whether the result has settled without a retryable failure
      */
     synchronized boolean canKeepCompletedResult() {
@@ -164,6 +176,7 @@ public class ViewNutritionViewModel {
 
     /**
      * Blocks background updates from invalidated requests.
+     *
      * @param requestId ID that subsequent updates must match
      */
     synchronized void invalidateRequest(final long requestId) {
@@ -206,6 +219,7 @@ public class ViewNutritionViewModel {
 
     /**
      * Captures all display fields under the same monitor as updates.
+     *
      * @return one stable state for an entire render on the event thread
      */
     public synchronized DisplayState snapshot() {
@@ -255,67 +269,119 @@ public class ViewNutritionViewModel {
             retryLookupMessage = model.retryLookupMessage;
         }
 
-        /** @return the displayed recipe name */
+        /**
+         * Gets the recipe name captured for this render.
+         *
+         * @return the displayed recipe name
+         */
         public String getRecipeName() {
             return recipeName;
         }
 
-        /** @return the displayed serving count */
+        /**
+         * Gets the formatted serving count.
+         *
+         * @return the displayed serving count
+         */
         public String getServings() {
             return servings;
         }
 
-        /** @return a copy of the recipe totals */
+        /**
+         * Gets the formatted values for the whole recipe.
+         *
+         * @return a copy of the recipe totals
+         */
         public String[] getTotalValues() {
             return totalValues.clone();
         }
 
-        /** @return a copy of the per-serving totals */
+        /**
+         * Gets the formatted values for one serving.
+         *
+         * @return a copy of the per-serving totals
+         */
         public String[] getPerServingValues() {
             return perServingValues.clone();
         }
 
-        /** @return copies of the ingredient rows */
+        /**
+         * Gets the formatted rows of the ingredient table.
+         *
+         * @return copies of the ingredient rows
+         */
         public List<String[]> getIngredientRows() {
             return Collections.unmodifiableList(copyRows(ingredientRows));
         }
 
-        /** @return the status message */
+        /**
+         * Gets the feedback associated with this display state.
+         *
+         * @return the status message
+         */
         public String getStatusMessage() {
             return statusMessage;
         }
 
-        /** @return whether the recipe totals are complete */
+        /**
+         * Checks whether all recipe totals are available.
+         *
+         * @return whether the recipe totals are complete
+         */
         public boolean isTotalComplete() {
             return totalComplete;
         }
 
-        /** @return whether any nutritional data is available */
+        /**
+         * Checks whether the result includes any nutrition data.
+         *
+         * @return whether any nutritional data is available
+         */
         public boolean isDataAvailable() {
             return dataAvailable;
         }
 
-        /** @return whether the result contains estimates */
+        /**
+         * Checks whether the displayed result uses estimated values.
+         *
+         * @return whether the result contains estimates
+         */
         public boolean containsEstimates() {
             return containsEstimates;
         }
 
-        /** @return whether the request is loading */
+        /**
+         * Checks whether the nutrition request is still running.
+         *
+         * @return whether the request is loading
+         */
         public boolean isLoading() {
             return loading;
         }
 
-        /** @return whether the request failed */
+        /**
+         * Checks whether the nutrition request failed.
+         *
+         * @return whether the request failed
+         */
         public boolean isError() {
             return error;
         }
 
-        /** @return whether a lookup can be retried */
+        /**
+         * Checks whether the result includes a temporary lookup issue.
+         *
+         * @return whether a lookup can be retried
+         */
         public boolean hasRetryableLookup() {
             return retryLookupMessage != null;
         }
 
-        /** @return safe feedback for a retryable lookup, or null */
+        /**
+         * Gets the message for a temporary lookup issue.
+         *
+         * @return safe feedback for a retryable lookup, or null
+         */
         public String getRetryLookupMessage() {
             return retryLookupMessage;
         }

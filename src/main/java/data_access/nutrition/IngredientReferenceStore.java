@@ -1,5 +1,9 @@
 package data_access.nutrition;
 
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
+import static data_access.nutrition.FoodTextNormalizer.normalizeMeasure;
+
+import entity.Ingredient;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,12 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
-import entity.Ingredient;
 import use_case.view_nutrition.IngredientNutritionData;
-
-import static data_access.nutrition.FoodTextNormalizer.identityKey;
-import static data_access.nutrition.FoodTextNormalizer.normalizeMeasure;
 
 /** Reads and queries the immutable local nutrition and weight references. */
 final class IngredientReferenceStore {

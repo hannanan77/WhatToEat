@@ -1,5 +1,8 @@
 package data_access.nutrition;
 
+import data_access.nutrition.UsdaHttpClient.DetailGateway;
+import data_access.nutrition.UsdaHttpClient.SearchGateway;
+import entity.Ingredient;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -9,10 +12,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-
-import data_access.nutrition.UsdaHttpClient.DetailGateway;
-import data_access.nutrition.UsdaHttpClient.SearchGateway;
-import entity.Ingredient;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -56,6 +55,7 @@ public class UsdaNutritionDataAccess
 
     /**
      * Creates an Adapter with one gateway for deterministic responses.
+     *
      * @param apiKey test credential for direct USDA URLs
      * @param gateway supplies search and detail response bodies
      */
@@ -66,6 +66,7 @@ public class UsdaNutritionDataAccess
 
     /**
      * Creates an Adapter with a search-only gateway.
+     *
      * @param apiKey test credential for direct USDA URLs
      * @param gateway supplies search responses
      */
@@ -77,6 +78,7 @@ public class UsdaNutritionDataAccess
 
     /**
      * Creates an Adapter with separately supplied gateways.
+     *
      * @param apiKey test credential for direct USDA URLs
      * @param search supplies search responses
      * @param details supplies detail responses
@@ -123,6 +125,7 @@ public class UsdaNutritionDataAccess
 
     /**
      * Looks up nutrition and any documented portions for the selected food.
+     *
      * @param ingredientName food to look up
      * @return matched nutrition with available portions, or empty if unmatched
      */
@@ -135,12 +138,6 @@ public class UsdaNutritionDataAccess
     public Optional<IngredientNutritionData> findNutritionWithPortions(
             String ingredientName, Set<String> requestedUnits) {
         return findNutritionWithPortions(ingredientName, requestedUnits, false);
-    }
-
-    @Override
-    public Optional<IngredientNutritionData> findSeasoningWithPortions(
-            String ingredientName, Set<String> requestedUnits) {
-        return findNutritionWithPortions(ingredientName, requestedUnits, true);
     }
 
     private Optional<IngredientNutritionData> findNutritionWithPortions(
@@ -170,17 +167,21 @@ public class UsdaNutritionDataAccess
                     .anyMatch(unit -> selected.getPortionWeightG(unit).isEmpty())) {
                 return Optional.of(addPortionWeights(selected, equivalent, requestedUnits));
             }
-        }
-        catch (NutritionAccessException exception) {
+        } catch (NutritionAccessException exception) {
             return withPortions.map(data -> data.withPortionLookupFailure(
                     NutritionAccessException.MESSAGE));
-        }
-        catch (UncheckedIOException | JSONException exception) {
+        } catch (UncheckedIOException | JSONException exception) {
             // Report the limitation without caching the failed details.
             return withPortions.map(
                     IngredientNutritionData::withPortionLookupFailure);
         }
         return withPortions;
+    }
+
+    @Override
+    public Optional<IngredientNutritionData> findSeasoningWithPortions(
+            String ingredientName, Set<String> requestedUnits) {
+        return findNutritionWithPortions(ingredientName, requestedUnits, true);
     }
 
     private String lookupKey(String name, boolean seasoningOnly) {
@@ -232,12 +233,10 @@ public class UsdaNutritionDataAccess
                             ? selectFood(foods, ingredientName, false,
                                     seasoningOnly, false)
                             : Optional.empty());
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             throw new UncheckedIOException(
                     "USDA FoodData Central could not be reached.", exception);
-        }
-        catch (JSONException exception) {
+        } catch (JSONException exception) {
             throw new IllegalStateException(
                     "USDA FoodData Central returned an invalid response.", exception);
         }
@@ -257,8 +256,7 @@ public class UsdaNutritionDataAccess
         final Map<String, Double> portions = new LinkedHashMap<>(nutrition.getPortionWeightsG());
         if (missingUnits == null) {
             portions.putAll(documented);
-        }
-        else {
+        } else {
             for (String unit : missingUnits) {
                 if (documented.containsKey(unit)) {
                     portions.putIfAbsent(unit, documented.get(unit));
@@ -273,8 +271,7 @@ public class UsdaNutritionDataAccess
     private Map<String, Double> loadPortionWeights(long fdcId) {
         try {
             return responseParser.detailPortions(client.details(fdcId));
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             throw new UncheckedIOException(
                     "USDA FoodData Central food details could not be reached.", exception);
         }

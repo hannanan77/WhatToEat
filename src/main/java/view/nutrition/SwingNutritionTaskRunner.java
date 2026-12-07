@@ -1,11 +1,9 @@
 package view.nutrition;
 
+import interface_adapter.view_nutrition.ViewNutritionController.BackgroundTaskRunner;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
-
 import javax.swing.SwingWorker;
-
-import interface_adapter.view_nutrition.ViewNutritionController.BackgroundTaskRunner;
 
 /** Runs Nutrition work off the EDT and reports failures on it. */
 public final class SwingNutritionTaskRunner implements BackgroundTaskRunner {

@@ -1,7 +1,15 @@
 package data_access.nutrition;
 
-import java.io.OutputStream;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.sun.net.httpserver.HttpServer;
+import entity.Ingredient;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.http.HttpTimeoutException;
@@ -15,9 +23,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
-import com.sun.net.httpserver.HttpServer;
-import entity.Ingredient;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -26,12 +31,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import use_case.view_nutrition.IngredientNutritionData;
 import use_case.view_nutrition.IngredientWeightLookup;
 import use_case.view_nutrition.NutritionDataAccessInterface;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UsdaNutritionDataAccessTest {
 
@@ -114,8 +113,7 @@ class UsdaNutritionDataAccessTest {
             assertEquals("POST", method.get());
             assertEquals("application/json", contentType.get());
             assertEquals("rice", new JSONObject(requestBody.get()).getString("query"));
-        }
-        finally {
+        } finally {
             server.stop(0);
         }
     }
@@ -141,8 +139,7 @@ class UsdaNutritionDataAccessTest {
             assertEquals("{\"foodPortions\":[]}",
                     UsdaHttpClient.get(url));
             assertEquals("GET", method.get());
-        }
-        finally {
+        } finally {
             server.stop(0);
         }
     }
@@ -207,7 +204,7 @@ class UsdaNutritionDataAccessTest {
     }
 
     @Test
-    void testConflictingCountSizesDoNotInventAUniversalPieceWeight() {
+    void testConflictingCountSizesDoNotInventUniversalPieceWeight() {
         String searchResponse = foods(food(91, "Peppers, sweet, red, raw",
                 "Foundation", completeNutrients(31.0, 1.0, 6.0, 0.3)));
         String detailsResponse = "{\"fdcId\":91,\"foodPortions\":["
@@ -307,7 +304,8 @@ class UsdaNutritionDataAccessTest {
     void testFailedPortionDetailsPreserveVerifiedDataAndCanBeRetried(String failure) {
         String searchResponse = "{\"foods\":[{\"fdcId\":97,"
                 + "\"description\":\"Flour, raw\",\"dataType\":\"Foundation\","
-                + "\"foodMeasures\":[{\"amount\":1,\"measureUnitName\":\"cup\",\"gramWeight\":120}],"
+                + "\"foodMeasures\":[{\"amount\":1,\"measureUnitName\":\"cup\","
+                + "\"gramWeight\":120}],"
                 + "\"foodNutrients\":[" + completeNutrients(364.0, 10.0, 76.0, 1.0) + "]}]}";
         AtomicInteger searches = new AtomicInteger();
         AtomicInteger details = new AtomicInteger();
@@ -573,7 +571,7 @@ class UsdaNutritionDataAccessTest {
     }
 
     @Test
-    void testBrandedFoodIsNotUsedAsABasicIngredientMatch() {
+    void testBrandedFoodIsNotUsedAsBasicIngredientMatch() {
         String response = foods(
                 food(2187885, "CHICKEN BREAST", "Branded",
                         completeNutrients(165.0, 20.4, 1.06, 8.1)),
@@ -844,8 +842,7 @@ class UsdaNutritionDataAccessTest {
                     requestStarted.countDown();
                     try {
                         releaseRequest.await(2, TimeUnit.SECONDS);
-                    }
-                    catch (InterruptedException exception) {
+                    } catch (InterruptedException exception) {
                         Thread.currentThread().interrupt();
                         throw new IOException("interrupted", exception);
                     }
@@ -864,8 +861,7 @@ class UsdaNutritionDataAccessTest {
             assertTrue(first.get(2, TimeUnit.SECONDS).isEmpty());
             assertTrue(second.get(2, TimeUnit.SECONDS).isEmpty());
             assertEquals(2, requestCount.get());
-        }
-        finally {
+        } finally {
             releaseRequest.countDown();
             executor.shutdownNow();
         }

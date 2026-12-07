@@ -1,5 +1,8 @@
 package data_access.nutrition;
 
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
+import static data_access.nutrition.FoodTextNormalizer.identityWords;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -13,9 +16,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import static data_access.nutrition.FoodTextNormalizer.identityKey;
-import static data_access.nutrition.FoodTextNormalizer.identityWords;
 
 /**
  * Ranks USDA descriptions with BM25 while preserving food identity and preparation.
@@ -258,7 +258,8 @@ final class UsdaFoodMatcher {
         if (matchesUsdaClassification(candidate, headWords, identityTokens, document,
                 stockClassification)
                 || isQualifiedCategoryAlias(candidate, segments, headWords, queryTokens)
-                || (classificationPrefix && USDA_CLASSIFICATIONS.contains(String.join(" ", headWords))
+                || (classificationPrefix
+                        && USDA_CLASSIFICATIONS.contains(String.join(" ", headWords))
                 && (corroboratedClassification
                 || !Collections.disjoint(requestedPreparation, STRONG_TRANSFORMATIONS)))) {
             return IdentityTier.CLASSIFICATION;
@@ -313,14 +314,16 @@ final class UsdaFoodMatcher {
                 || (category.contains("shellfish") && (head.equals(List.of("fish"))
                 || head.equals(List.of("mollusk")) || head.equals(List.of("crustacean"))));
         return verifiedCategory && (qualifiers.isEmpty()
-                || (reference && document.contains("raw") && RAW_QUALIFIERS.containsAll(qualifiers)));
+                || (reference && document.contains("raw")
+                        && RAW_QUALIFIERS.containsAll(qualifiers)));
     }
 
     private boolean isQualifiedCategoryAlias(Candidate candidate, String[] segments,
                                              List<String> headWords, List<String> queryTokens) {
         if (segments.length != 2 || headWords.isEmpty()
                 || !isReferenceDataType(normalizeDataType(candidate.dataType))
-                || !normalize(candidate.foodCategory).contains(headWords.get(headWords.size() - 1))) {
+                || !normalize(candidate.foodCategory)
+                        .contains(headWords.get(headWords.size() - 1))) {
             return false;
         }
         final int aliasStart = segments[1].indexOf('(');

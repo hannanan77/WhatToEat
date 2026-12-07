@@ -1,12 +1,11 @@
 package use_case.view_nutrition;
 
+import entity.Ingredient;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-
-import entity.Ingredient;
 
 /**
  * Nutrition values for 100 grams of an ingredient.
@@ -15,76 +14,129 @@ import entity.Ingredient;
 public class IngredientNutritionData {
 
     private final Double caloriesKcalPer100g;
-    private final Double proteinGPer100g;
-    private final Double carbohydratesGPer100g;
-    private final Double fatGPer100g;
+    private final Double proteinGramsPer100g;
+    private final Double carbohydrateGramsPer100g;
+    private final Double fatGramsPer100g;
     private final boolean estimatedNutritionData;
     private final String note;
     private final Map<String, Double> portionWeightsG;
     private final boolean seasoning;
-    private final Double categoryDensityGPerMl;
+    private final Double categoryDensityGramsPerMillilitre;
     /** Opaque identity of the selected record in its provider. */
     private final String selectedFoodIdentity;
     /** Safe explanation for a failed secondary request, or null. */
     private final String portionLookupIssue;
 
+    /**
+     * Creates a nutrition record without portion information.
+     *
+     * @param caloriesKcalPer100g energy in kilocalories per 100 grams, or null if unavailable
+     * @param proteinGramsPer100g grams of protein per 100 grams, or null if unavailable
+     * @param carbohydrateGramsPer100g grams of carbohydrates per 100 grams, or null if unavailable
+     * @param fatGramsPer100g grams of fat per 100 grams, or null if unavailable
+     * @param estimatedNutritionData whether the nutrient values are estimates
+     * @param note optional source or estimation note
+     * @throws IllegalArgumentException if a nutrient value is negative or nonfinite
+     */
     public IngredientNutritionData(Double caloriesKcalPer100g,
-                                   Double proteinGPer100g,
-                                   Double carbohydratesGPer100g,
-                                   Double fatGPer100g,
+                                   Double proteinGramsPer100g,
+                                   Double carbohydrateGramsPer100g,
+                                   Double fatGramsPer100g,
                                    boolean estimatedNutritionData,
                                    String note) {
-        this(caloriesKcalPer100g, proteinGPer100g, carbohydratesGPer100g,
-                fatGPer100g, estimatedNutritionData, note,
+        this(caloriesKcalPer100g, proteinGramsPer100g, carbohydrateGramsPer100g,
+                fatGramsPer100g, estimatedNutritionData, note,
                 Collections.emptyMap(), false);
     }
 
+    /**
+     * Creates a nutrition record with documented portions for an ordinary ingredient.
+     *
+     * @param caloriesKcalPer100g energy in kilocalories per 100 grams, or null if unavailable
+     * @param proteinGramsPer100g grams of protein per 100 grams, or null if unavailable
+     * @param carbohydrateGramsPer100g grams of carbohydrates per 100 grams, or null if unavailable
+     * @param fatGramsPer100g grams of fat per 100 grams, or null if unavailable
+     * @param estimatedNutritionData whether the nutrient values are estimates
+     * @param note optional source or estimation note
+     * @param portionWeightsG documented portion weights in grams
+     * @throws IllegalArgumentException if a nutrient value is negative or nonfinite,
+     *         or a supplied portion has no unit or a nonpositive or nonfinite weight
+     */
     public IngredientNutritionData(Double caloriesKcalPer100g,
-                                   Double proteinGPer100g,
-                                   Double carbohydratesGPer100g,
-                                   Double fatGPer100g,
+                                   Double proteinGramsPer100g,
+                                   Double carbohydrateGramsPer100g,
+                                   Double fatGramsPer100g,
                                    boolean estimatedNutritionData,
                                    String note,
                                    Map<String, Double> portionWeightsG) {
-        this(caloriesKcalPer100g, proteinGPer100g, carbohydratesGPer100g,
-                fatGPer100g, estimatedNutritionData, note, portionWeightsG, false);
+        this(caloriesKcalPer100g, proteinGramsPer100g, carbohydrateGramsPer100g,
+                fatGramsPer100g, estimatedNutritionData, note, portionWeightsG, false);
     }
 
+    /**
+     * Creates a nutrition record with documented portions and a seasoning flag.
+     *
+     * @param caloriesKcalPer100g energy in kilocalories per 100 grams, or null if unavailable
+     * @param proteinGramsPer100g grams of protein per 100 grams, or null if unavailable
+     * @param carbohydrateGramsPer100g grams of carbohydrates per 100 grams, or null if unavailable
+     * @param fatGramsPer100g grams of fat per 100 grams, or null if unavailable
+     * @param estimatedNutritionData whether the nutrient values are estimates
+     * @param note optional source or estimation note
+     * @param portionWeightsG documented portion weights in grams
+     * @param seasoning whether the selected food is treated as a seasoning
+     * @throws IllegalArgumentException if a nutrient value is negative or nonfinite,
+     *         or a supplied portion has no unit or a nonpositive or nonfinite weight
+     */
     public IngredientNutritionData(Double caloriesKcalPer100g,
-                                   Double proteinGPer100g,
-                                   Double carbohydratesGPer100g,
-                                   Double fatGPer100g,
+                                   Double proteinGramsPer100g,
+                                   Double carbohydrateGramsPer100g,
+                                   Double fatGramsPer100g,
                                    boolean estimatedNutritionData,
                                    String note,
                                    Map<String, Double> portionWeightsG,
                                    boolean seasoning) {
-        this(caloriesKcalPer100g, proteinGPer100g, carbohydratesGPer100g,
-                fatGPer100g, estimatedNutritionData, note, portionWeightsG, seasoning, null);
+        this(caloriesKcalPer100g, proteinGramsPer100g, carbohydrateGramsPer100g,
+                fatGramsPer100g, estimatedNutritionData, note, portionWeightsG, seasoning, null);
     }
 
+    /**
+     * Creates a nutrition record with portions, seasoning status, and optional density.
+     *
+     * @param caloriesKcalPer100g energy in kilocalories per 100 grams, or null if unavailable
+     * @param proteinGramsPer100g grams of protein per 100 grams, or null if unavailable
+     * @param carbohydrateGramsPer100g grams of carbohydrates per 100 grams, or null if unavailable
+     * @param fatGramsPer100g grams of fat per 100 grams, or null if unavailable
+     * @param estimatedNutritionData whether the nutrient values are estimates
+     * @param note optional source or estimation note
+     * @param portionWeightsG documented portion weights in grams
+     * @param seasoning whether the selected food is treated as a seasoning
+     * @param categoryDensityGramsPerMillilitre category density in grams per millilitre, if known
+     * @throws IllegalArgumentException if a nutrient value is negative or nonfinite,
+     *         or a supplied portion has no unit or a nonpositive or nonfinite weight
+     */
     public IngredientNutritionData(Double caloriesKcalPer100g,
-                                   Double proteinGPer100g,
-                                   Double carbohydratesGPer100g,
-                                   Double fatGPer100g,
+                                   Double proteinGramsPer100g,
+                                   Double carbohydrateGramsPer100g,
+                                   Double fatGramsPer100g,
                                    boolean estimatedNutritionData,
                                    String note,
                                    Map<String, Double> portionWeightsG,
                                    boolean seasoning,
-                                   Double categoryDensityGPerMl) {
+                                   Double categoryDensityGramsPerMillilitre) {
         validateNutrient(caloriesKcalPer100g);
-        validateNutrient(proteinGPer100g);
-        validateNutrient(carbohydratesGPer100g);
-        validateNutrient(fatGPer100g);
+        validateNutrient(proteinGramsPer100g);
+        validateNutrient(carbohydrateGramsPer100g);
+        validateNutrient(fatGramsPer100g);
 
         this.caloriesKcalPer100g = caloriesKcalPer100g;
-        this.proteinGPer100g = proteinGPer100g;
-        this.carbohydratesGPer100g = carbohydratesGPer100g;
-        this.fatGPer100g = fatGPer100g;
+        this.proteinGramsPer100g = proteinGramsPer100g;
+        this.carbohydrateGramsPer100g = carbohydrateGramsPer100g;
+        this.fatGramsPer100g = fatGramsPer100g;
         this.estimatedNutritionData = estimatedNutritionData;
         this.note = note == null || note.isBlank() ? null : note.trim();
         this.portionWeightsG = validatedPortionWeights(portionWeightsG);
         this.seasoning = seasoning;
-        this.categoryDensityGPerMl = categoryDensityGPerMl;
+        this.categoryDensityGramsPerMillilitre = categoryDensityGramsPerMillilitre;
         this.selectedFoodIdentity = null;
         this.portionLookupIssue = null;
     }
@@ -95,24 +147,26 @@ public class IngredientNutritionData {
             final Double density, final String identity,
             final String portionIssue) {
         this.caloriesKcalPer100g = source.caloriesKcalPer100g;
-        this.proteinGPer100g = source.proteinGPer100g;
-        this.carbohydratesGPer100g = source.carbohydratesGPer100g;
-        this.fatGPer100g = source.fatGPer100g;
+        this.proteinGramsPer100g = source.proteinGramsPer100g;
+        this.carbohydrateGramsPer100g = source.carbohydrateGramsPer100g;
+        this.fatGramsPer100g = source.fatGramsPer100g;
         this.estimatedNutritionData = source.estimatedNutritionData;
         this.note = source.note;
         this.portionWeightsG = validatedPortionWeights(portions);
         this.seasoning = source.seasoning;
-        this.categoryDensityGPerMl = density;
+        this.categoryDensityGramsPerMillilitre = density;
         this.selectedFoodIdentity = identity;
         this.portionLookupIssue = portionIssue;
     }
 
     /**
      * Copies the nutrition values with the lookup's portions and references.
+     *
      * @param portions documented gram weights by unit
      * @param density documented category density, or null if absent
      * @param identity opaque identity scoped to the provider, or null if absent
      * @return a new nutrition result retaining the original nutrient values
+     * @throws IllegalArgumentException if a supplied portion has no unit or an invalid weight
      */
     public IngredientNutritionData withLookupDetails(
             final Map<String, Double> portions,
@@ -123,6 +177,7 @@ public class IngredientNutritionData {
 
     /**
      * Marks a failed portion request while retaining verified information.
+     *
      * @return a result with the same nutrition, portions and identity
      */
     public IngredientNutritionData withPortionLookupFailure() {
@@ -132,18 +187,21 @@ public class IngredientNutritionData {
 
     /**
      * Marks a portion request as failed with a user-facing explanation.
+     *
      * @param message safe explanation of the failed portion request
      * @return the verified nutrition and portion data with the issue attached
+     * @throws NullPointerException if the message is null
      */
     public IngredientNutritionData withPortionLookupFailure(
             final String message) {
         return new IngredientNutritionData(this, portionWeightsG,
-                categoryDensityGPerMl, selectedFoodIdentity,
+                categoryDensityGramsPerMillilitre, selectedFoodIdentity,
                 Objects.requireNonNull(message));
     }
 
     /**
      * Provides feedback about a failed secondary portion request.
+     *
      * @return the safe feedback, or null when portions did not fail
      */
     public String getPortionLookupIssue() {
@@ -152,6 +210,7 @@ public class IngredientNutritionData {
 
     /**
      * Indicates whether portion information could not be fully retrieved.
+     *
      * @return true after a failed portion request
      */
     public boolean isPortionLookupFailed() {
@@ -189,15 +248,15 @@ public class IngredientNutritionData {
     }
 
     public Double getProteinGPer100g() {
-        return proteinGPer100g;
+        return proteinGramsPer100g;
     }
 
     public Double getCarbohydratesGPer100g() {
-        return carbohydratesGPer100g;
+        return carbohydrateGramsPer100g;
     }
 
     public Double getFatGPer100g() {
-        return fatGPer100g;
+        return fatGramsPer100g;
     }
 
     public boolean isEstimatedNutritionData() {
@@ -210,6 +269,7 @@ public class IngredientNutritionData {
 
     /**
      * Looks up the gram weight of one documented household or count portion.
+     *
      * @param unit canonical portion unit, or null when no unit is known
      * @return the documented weight in grams, or empty if unavailable
      */
@@ -222,6 +282,7 @@ public class IngredientNutritionData {
 
     /**
      * Looks up a documented count portion for existing count-based callers.
+     *
      * @param unit canonical portion unit, or null when no unit is known
      * @return the documented weight in grams, or empty if unavailable
      */
@@ -231,6 +292,7 @@ public class IngredientNutritionData {
 
     /**
      * Provides the documented portions attached to the matched food.
+     *
      * @return an unmodifiable map of portion units to gram weights
      */
     public Map<String, Double> getPortionWeightsG() {
@@ -239,6 +301,7 @@ public class IngredientNutritionData {
 
     /**
      * Returns the identity to use for record-specific weight references.
+     *
      * @return the provider's opaque identity, or empty if none was supplied
      */
     public Optional<String> getSelectedFoodIdentity() {
@@ -251,15 +314,17 @@ public class IngredientNutritionData {
 
     /**
      * Provides the average density for the matched food's category.
+     *
      * @return grams per millilitre, or null if no density was supplied
      */
     public Double getCategoryDensityGPerMl() {
-        return categoryDensityGPerMl;
+        return categoryDensityGramsPerMillilitre;
     }
 
     /**
      * Returns a count weight only when the data source supplied one
      * unambiguous discrete portion.
+     *
      * @return its gram weight, or empty if no unique count portion exists
      */
     public Optional<Double> getUnambiguousCountPortionWeightG() {
@@ -268,6 +333,7 @@ public class IngredientNutritionData {
 
     /**
      * Identifies the unit when exactly one count portion is documented.
+     *
      * @return the unit, or empty if no unique count portion exists
      */
     public Optional<String> getUnambiguousCountPortionUnit() {

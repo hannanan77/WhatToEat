@@ -1,5 +1,14 @@
 package data_access.nutrition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -15,22 +24,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import use_case.view_nutrition.IngredientNutritionData;
 import use_case.view_nutrition.NutritionAccessException;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UsdaHttpClientTest {
 
@@ -185,7 +184,8 @@ class UsdaHttpClientTest {
             } else {
                 respond(exchange, 200, "{\"foods\":[{\"fdcId\":90,"
                         + "\"description\":\"Carrots, raw\",\"dataType\":\"Foundation\","
-                        + "\"foodNutrients\":[{\"nutrientId\":1008,\"unitName\":\"KCAL\",\"value\":41},"
+                        + "\"foodNutrients\":[{\"nutrientId\":1008,"
+                        + "\"unitName\":\"KCAL\",\"value\":41},"
                         + "{\"nutrientId\":1003,\"unitName\":\"G\",\"value\":1},"
                         + "{\"nutrientId\":1005,\"unitName\":\"G\",\"value\":10},"
                         + "{\"nutrientId\":1004,\"unitName\":\"G\",\"value\":0.2}]}]}");
@@ -202,7 +202,8 @@ class UsdaHttpClientTest {
         server.start();
         try {
             final UsdaNutritionDataAccess adapter = new UsdaNutritionDataAccess(
-                    "local-test", (ignored, body) -> UsdaHttpClient.post(url(server) + "/search", body),
+                    "local-test",
+                    (ignored, body) -> UsdaHttpClient.post(url(server) + "/search", body),
                     ignored -> UsdaHttpClient.get(url(server) + "/details"));
             final NutritionAccessException rejected = assertThrows(
                     NutritionAccessException.class, () -> adapter.findNutrition("carrots"));
@@ -230,7 +231,7 @@ class UsdaHttpClientTest {
     }
 
     @Test
-    void transportTimesOutWhenAConnectedServerDoesNotRespond() throws Exception {
+    void transportTimesOutWhenConnectedServerDoesNotRespond() throws Exception {
         HttpServer server = localServer();
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);

@@ -1,23 +1,21 @@
 package interface_adapter.view_nutrition;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.Future;
-import java.util.concurrent.FutureTask;
-
-import org.junit.jupiter.api.Test;
-
-import entity.Ingredient;
-import entity.Recipe;
-import use_case.view_nutrition.ViewNutritionInputData;
-import use_case.view_nutrition.ViewNutritionOutputData;
-import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import entity.Ingredient;
+import entity.Recipe;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import org.junit.jupiter.api.Test;
+import use_case.view_nutrition.ViewNutritionInputData;
+import use_case.view_nutrition.ViewNutritionOutputData;
+import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
 
 class ViewNutritionControllerTest {
     private final ViewNutritionViewModel viewModel = new ViewNutritionViewModel();
@@ -44,7 +42,7 @@ class ViewNutritionControllerTest {
     }
 
     @Test
-    void opensDuringAPendingPrefetchWithoutSubmittingAnotherTask() {
+    void opensDuringPendingPrefetchWithoutSubmittingAnotherTask() {
         final Recipe recipe = recipe("Recipe A");
         controller.prefetch(recipe);
         controller.execute(recipe);
@@ -66,7 +64,8 @@ class ViewNutritionControllerTest {
         runner.task(0).run();
         publish(inputs.get(0));
         final List<Boolean> displayedLoadingStates = new ArrayList<>();
-        viewModel.addPropertyChangeListener(event -> displayedLoadingStates.add(viewModel.isLoading()));
+        viewModel.addPropertyChangeListener(
+                event -> displayedLoadingStates.add(viewModel.isLoading()));
 
         controller.execute(recipe);
         controller.prefetch(recipe("Recipe B"));
@@ -78,7 +77,7 @@ class ViewNutritionControllerTest {
     }
 
     @Test
-    void openingAfterPrefetchFailureStartsAFreshRequest() {
+    void openingAfterPrefetchFailureStartsFreshRequest() {
         final Recipe recipe = recipe("Recipe A");
         controller.prefetch(recipe);
         runner.task(0).run();
@@ -145,7 +144,7 @@ class ViewNutritionControllerTest {
     }
 
     @Test
-    void forwardsAMissingRecipeAndAllowsRepeatedCancellation() {
+    void forwardsMissingRecipeAndAllowsRepeatedCancellation() {
         controller.execute(null);
         assertEquals("No recipe selected", viewModel.getRecipeName());
         assertEquals("Servings unavailable", viewModel.getServings());
@@ -156,7 +155,7 @@ class ViewNutritionControllerTest {
     }
 
     @Test
-    void repeatedSelectionReusesAnEquivalentSnapshotAndReopensACompletedResult() {
+    void repeatedSelectionReusesEquivalentSnapshotAndReopensCompletedResult() {
         final Recipe selected = recipe("Recipe A");
         final Recipe resolvedAgain = new Recipe(selected.getId(), selected.getName(),
                 List.of(new Ingredient("Rice", 100.0, "g")), selected.getInstructions(),
@@ -178,7 +177,7 @@ class ViewNutritionControllerTest {
     }
 
     @Test
-    void aChangedNutritionInputRefreshesTheRequestEvenWithTheSameRecipeId() {
+    void changedNutritionInputRefreshesTheRequestEvenWithTheSameRecipeId() {
         final Recipe original = recipe("Recipe A");
         final List<Recipe> updates = List.of(
                 new Recipe("other-id", original.getName(), original.getIngredients(),
@@ -218,7 +217,7 @@ class ViewNutritionControllerTest {
     }
 
     @Test
-    void closingALoadingOrFailedDialogRequiresAFreshRequestOnReopen() {
+    void closingLoadingOrFailedDialogRequiresFreshRequestOnReopen() {
         final Recipe selected = recipe("Recipe A");
         controller.execute(selected);
         controller.closeDialog();
@@ -250,7 +249,8 @@ class ViewNutritionControllerTest {
                 List.of("Cook the rice."), null, 1);
     }
 
-    private static final class ControlledRunner implements ViewNutritionController.BackgroundTaskRunner {
+    private static final class ControlledRunner
+            implements ViewNutritionController.BackgroundTaskRunner {
         private final List<ControlledTask> tasks = new ArrayList<>();
 
         @Override

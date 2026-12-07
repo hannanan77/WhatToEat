@@ -1,5 +1,10 @@
 package data_access.nutrition;
 
+import static java.net.HttpURLConnection.HTTP_FORBIDDEN;
+import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_UNAUTHORIZED;
+
+import entity.Ingredient;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -9,15 +14,9 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
-
-import entity.Ingredient;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import use_case.view_nutrition.NutritionAccessException;
-
-import static java.net.HttpURLConnection.HTTP_FORBIDDEN;
-import static java.net.HttpURLConnection.HTTP_OK;
-import static java.net.HttpURLConnection.HTTP_UNAUTHORIZED;
 
 /** Builds USDA requests and sends them through the configured transport. */
 final class UsdaHttpClient {
@@ -160,6 +159,7 @@ final class UsdaHttpClient {
     interface SearchGateway {
         /**
          * Sends a search request.
+         *
          * @param url selected USDA or proxy endpoint
          * @param requestBody USDA search JSON
          * @return response body
@@ -173,6 +173,7 @@ final class UsdaHttpClient {
     interface DetailGateway {
         /**
          * Fetches the details of a food.
+         *
          * @param url selected USDA or proxy endpoint
          * @return response body
          * @throws IOException if the HTTP request fails

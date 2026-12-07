@@ -1,5 +1,7 @@
 package use_case.view_nutrition;
 
+import entity.Ingredient;
+import entity.Recipe;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,9 +16,6 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
-import entity.Ingredient;
-import entity.Recipe;
 import use_case.view_nutrition.IngredientWeightResolver.PreparedIngredient;
 import use_case.view_nutrition.ServingResolver.Resolution;
 import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
@@ -55,6 +54,7 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
 
     /**
      * Creates a use case with a caller-owned executor and a lookup deadline.
+     *
      * @param dataAccess ingredient nutrition source
      * @param output nutrition presentation boundary
      * @param executor ingredient lookup executor
@@ -87,11 +87,9 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
 
         try {
             calculateNutrition(requestId, inputData.getRecipe());
-        }
-        catch (InterruptedException exception) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-        }
-        catch (RuntimeException exception) {
+        } catch (RuntimeException exception) {
             presenter.prepareFailView(requestId, LOOKUP_ERROR);
         }
     }
@@ -209,17 +207,14 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
 
         if (!validServings) {
             notes.add("Per-serving nutrition is unavailable because the serving count is unknown.");
-        }
-        else if (provenance == ServingProvenance.ESTIMATED) {
+        } else if (provenance == ServingProvenance.ESTIMATED) {
             notes.add("Serving count was estimated from an explicit recipe instruction.");
-        }
-        else if (provenance == ServingProvenance.DEFAULTED) {
+        } else if (provenance == ServingProvenance.DEFAULTED) {
             notes.add("TheMealDB has no serving count. Assuming " + servings + " servings.");
         }
         if (!hasUsableData) {
             notes.add("No usable nutrition data is available for this recipe.");
-        }
-        else if (!complete) {
+        } else if (!complete) {
             notes.add("Totals include only available ingredient nutrition and are incomplete.");
         }
 
@@ -326,11 +321,9 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
         final DataStatus status;
         if (!allNutrientsKnown) {
             status = DataStatus.NOT_AVAILABLE;
-        }
-        else if (containsEstimate) {
+        } else if (containsEstimate) {
             status = DataStatus.ESTIMATED;
-        }
-        else {
+        } else {
             status = DataStatus.AVAILABLE;
         }
 
@@ -365,16 +358,13 @@ public class ViewNutritionInteractor implements ViewNutritionInputBoundary {
         if (estimatedWeight && estimatedNutrition) {
             estimateNote = ingredientName
                     + " uses an estimated weight and estimated nutrition data.";
-        }
-        else if (assumedPortionResolved) {
+        } else if (assumedPortionResolved) {
             estimateNote = ingredientName
                     + " uses a documented typical portion weight.";
-        }
-        else if (estimatedWeight) {
+        } else if (estimatedWeight) {
             estimateNote = ingredientName
                     + " uses a documented food-category average weight.";
-        }
-        else if (estimatedNutrition) {
+        } else if (estimatedNutrition) {
             estimateNote = ingredientName + " uses estimated nutrition data.";
         }
 

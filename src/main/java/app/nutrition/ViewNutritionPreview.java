@@ -1,5 +1,10 @@
 package app.nutrition;
 
+import entity.Ingredient;
+import entity.Recipe;
+import interface_adapter.view_nutrition.ViewNutritionController;
+import interface_adapter.view_nutrition.ViewNutritionPresenter;
+import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.ArrayList;
@@ -7,7 +12,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -16,12 +20,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
-
-import entity.Ingredient;
-import entity.Recipe;
-import interface_adapter.view_nutrition.ViewNutritionController;
-import interface_adapter.view_nutrition.ViewNutritionPresenter;
-import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import use_case.view_nutrition.IngredientNutritionData;
 import use_case.view_nutrition.IngredientWeightLookup;
 import use_case.view_nutrition.IngredientWeightResolver;
@@ -40,6 +38,11 @@ public class ViewNutritionPreview {
 
     private static final long LOADING_DELAY_MILLIS = 5000L;
 
+    /**
+     * Opens a preview for the deterministic nutrition display scenarios.
+     *
+     * @param args unused command-line arguments
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(ViewNutritionPreview::showPreview);
     }
@@ -247,8 +250,7 @@ public class ViewNutritionPreview {
         private void delayLoadingResponse() {
             try {
                 Thread.sleep(LOADING_DELAY_MILLIS);
-            }
-            catch (InterruptedException exception) {
+            } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(
                         "The simulated loading delay was interrupted.", exception);

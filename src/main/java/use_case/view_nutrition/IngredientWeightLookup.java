@@ -1,14 +1,14 @@
 package use_case.view_nutrition;
 
-import java.util.Optional;
-
 import entity.Ingredient;
+import java.util.Optional;
 
 /** Supplies documented weights from ingredient and recipe references. */
 public interface IngredientWeightLookup {
 
     /**
      * Looks up a reference specific to the recipe and its measurement.
+     *
      * @param recipeId recipe identifier
      * @param ingredient ingredient with its source measurement
      * @param knownServings explicit or inferred count, or null if unavailable
@@ -25,6 +25,7 @@ public interface IngredientWeightLookup {
      * Estimates grams from a documented weight for the given food and unit.
      * Use the selected record reference first when one is available, then
      * fall back to the food name.
+     *
      * @param ingredient food and measurement with a known positive amount
      * @param selectedFoodIdentity identity from this nutrition result, if any
      * @return positive finite total grams, or empty if no reference applies

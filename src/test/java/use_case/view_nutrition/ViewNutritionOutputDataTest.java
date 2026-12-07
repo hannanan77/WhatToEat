@@ -1,8 +1,13 @@
 package use_case.view_nutrition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.ArrayList;
 import java.util.List;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -10,12 +15,6 @@ import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
 import use_case.view_nutrition.ViewNutritionOutputData.IngredientBreakdown;
 import use_case.view_nutrition.ViewNutritionOutputData.NutritionValues;
 import use_case.view_nutrition.ViewNutritionOutputData.ServingProvenance;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ViewNutritionOutputDataTest {
 
@@ -58,7 +57,8 @@ class ViewNutritionOutputDataTest {
         assertFalse(output.containsEstimates());
         assertEquals(List.of(row), output.getIngredientBreakdown());
         assertEquals(List.of("Recipe note"), output.getNotes());
-        assertThrows(UnsupportedOperationException.class, () -> output.getIngredientBreakdown().clear());
+        assertThrows(UnsupportedOperationException.class,
+                () -> output.getIngredientBreakdown().clear());
         assertThrows(UnsupportedOperationException.class, () -> output.getNotes().clear());
     }
 

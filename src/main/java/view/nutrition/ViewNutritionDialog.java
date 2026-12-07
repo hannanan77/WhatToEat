@@ -1,5 +1,6 @@
 package view.nutrition;
 
+import entity.Recipe;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -16,16 +17,13 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.RoundRectangle2D;
-
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.KeyStroke;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-
-import entity.Recipe;
 import view.UiTheme;
 
 /**
@@ -42,6 +40,12 @@ public class ViewNutritionDialog extends JDialog {
     private boolean transparentWindowSupported;
     private boolean shapedWindowSupported;
 
+    /**
+     * Creates the modal dialog for the nutrition panel.
+     *
+     * @param owner window that owns the dialog
+     * @param nutritionView panel that displays recipe nutrition
+     */
     public ViewNutritionDialog(Window owner, ViewNutritionView nutritionView) {
         super(owner, "Recipe Nutrition", Dialog.ModalityType.APPLICATION_MODAL);
         this.nutritionView = nutritionView;
@@ -80,7 +84,12 @@ public class ViewNutritionDialog extends JDialog {
         });
     }
 
-    /** Opens the modal for a selected recipe and starts the calculation. */
+    /**
+     * Opens the modal for a selected recipe and starts the calculation.
+     *
+     * @param recipe recipe to display
+     * @param opener component to refocus after closing, or null
+     */
     public void showForRecipe(Recipe recipe, Component opener) {
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(() -> showForRecipe(recipe, opener));
@@ -96,6 +105,9 @@ public class ViewNutritionDialog extends JDialog {
         setVisible(true);
     }
 
+    /**
+     * Closes the dialog, ends the current request, and restores focus to the opener.
+     */
     public void closeDialog() {
         nutritionView.closeNutritionRequest();
         setVisible(false);
@@ -127,16 +139,14 @@ public class ViewNutritionDialog extends JDialog {
                     GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT);
             shapedWindowSupported = device.isWindowTranslucencySupported(
                     GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSPARENT);
-        }
-        catch (UnsupportedOperationException | SecurityException exception) {
+        } catch (UnsupportedOperationException | SecurityException exception) {
             transparentWindowSupported = false;
             shapedWindowSupported = false;
         }
 
         if (transparentWindowSupported) {
             setBackground(new Color(0, 0, 0, 0));
-        }
-        else {
+        } else {
             setBackground(UiTheme.BACKGROUND);
         }
     }
@@ -149,8 +159,7 @@ public class ViewNutritionDialog extends JDialog {
         try {
             setShape(new RoundRectangle2D.Double(
                     0, 0, getWidth(), getHeight(), DIALOG_ARC, DIALOG_ARC));
-        }
-        catch (UnsupportedOperationException | SecurityException exception) {
+        } catch (UnsupportedOperationException | SecurityException exception) {
             shapedWindowSupported = false;
         }
     }

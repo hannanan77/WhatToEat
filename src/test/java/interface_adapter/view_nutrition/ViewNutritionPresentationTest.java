@@ -4,17 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import entity.Ingredient;
+import entity.Recipe;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import javax.swing.SwingUtilities;
-
 import org.junit.jupiter.api.Test;
-
-import entity.Ingredient;
-import entity.Recipe;
 import use_case.view_nutrition.ViewNutritionInputBoundary;
 import use_case.view_nutrition.ViewNutritionOutputData;
 import use_case.view_nutrition.ViewNutritionOutputData.DataStatus;
@@ -135,8 +132,7 @@ class ViewNutritionPresentationTest {
             started.countDown();
             try {
                 release.await(2, TimeUnit.SECONDS);
-            }
-            catch (InterruptedException exception) {
+            } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
             }
         };
@@ -153,8 +149,7 @@ class ViewNutritionPresentationTest {
             assertTrue(viewModel.isLoading());
             assertTrue(started.await(2, TimeUnit.SECONDS));
             assertFalse(ranOnEventThread.get());
-        }
-        finally {
+        } finally {
             release.countDown();
         }
     }
@@ -174,8 +169,7 @@ class ViewNutritionPresentationTest {
                 presenter.prepareSuccessView(sampleOutput(
                         inputData.getRequestId(), "Recipe A"));
                 firstFinished.countDown();
-            }
-            else {
+            } else {
                 presenter.prepareSuccessView(sampleOutput(
                         inputData.getRequestId(), "Recipe B"));
                 secondFinished.countDown();
@@ -196,8 +190,7 @@ class ViewNutritionPresentationTest {
             assertTrue(firstFinished.await(2, TimeUnit.SECONDS));
             assertEquals("Recipe B", viewModel.getRecipeName());
             assertFalse(viewModel.isError());
-        }
-        finally {
+        } finally {
             releaseFirst.countDown();
         }
     }
@@ -216,8 +209,7 @@ class ViewNutritionPresentationTest {
                 await(releaseFirst);
                 presenter.prepareFailView(inputData.getRequestId(), "Old request failed.");
                 firstFinished.countDown();
-            }
-            else {
+            } else {
                 presenter.prepareSuccessView(sampleOutput(
                         inputData.getRequestId(), "Recipe B"));
                 secondFinished.countDown();
@@ -239,8 +231,7 @@ class ViewNutritionPresentationTest {
             assertEquals("Recipe B", viewModel.getRecipeName());
             assertTrue(viewModel.isDataAvailable());
             assertFalse(viewModel.isError());
-        }
-        finally {
+        } finally {
             releaseFirst.countDown();
         }
     }
@@ -272,8 +263,7 @@ class ViewNutritionPresentationTest {
     private static void await(CountDownLatch latch) {
         try {
             latch.await(2, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException exception) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }
     }

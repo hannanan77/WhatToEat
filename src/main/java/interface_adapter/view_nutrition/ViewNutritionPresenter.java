@@ -4,7 +4,6 @@ import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-
 import use_case.view_nutrition.NutritionAccessException;
 import use_case.view_nutrition.ViewNutritionOutputBoundary;
 import use_case.view_nutrition.ViewNutritionOutputData;
@@ -21,6 +20,11 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
     private final ViewNutritionViewModel viewModel;
     private final DecimalFormat numberFormat = new DecimalFormat("0.#");
 
+    /**
+     * Creates a presenter that publishes nutrition results to the view model.
+     *
+     * @param viewModel view model to receive display updates
+     */
     public ViewNutritionPresenter(ViewNutritionViewModel viewModel) {
         this.viewModel = viewModel;
     }
@@ -194,12 +198,10 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
         if (!dataAvailable) {
             parts.add("Nutrition is unavailable for this recipe; unavailable values "
                     + "are not treated as zero.");
-        }
-        else if (!outputData.isTotalComplete()) {
+        } else if (!outputData.isTotalComplete()) {
             parts.add("Totals include only available nutrient values; unavailable values "
                     + "are not treated as zero.");
-        }
-        else {
+        } else {
             parts.add("Nutrition totals include all listed ingredients.");
         }
 
@@ -225,12 +227,10 @@ public class ViewNutritionPresenter implements ViewNutritionOutputBoundary {
         }
         if (outputData.getServingProvenance() == ServingProvenance.UNKNOWN) {
             parts.add("Per-serving values require a known serving count.");
-        }
-        else if (outputData.getServingProvenance() == ServingProvenance.DEFAULTED) {
+        } else if (outputData.getServingProvenance() == ServingProvenance.DEFAULTED) {
             parts.add("TheMealDB has no serving count. Per-serving values assume "
                     + outputData.getServings() + " servings.");
-        }
-        else if (outputData.getServingProvenance() == ServingProvenance.ESTIMATED) {
+        } else if (outputData.getServingProvenance() == ServingProvenance.ESTIMATED) {
             parts.add("The serving count was estimated from recipe instructions.");
         }
         if (retryMessage != null) {

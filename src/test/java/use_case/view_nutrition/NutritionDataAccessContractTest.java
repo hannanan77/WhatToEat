@@ -1,18 +1,17 @@
 package use_case.view_nutrition;
 
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-
-import entity.Ingredient;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import entity.Ingredient;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class NutritionDataAccessContractTest {
 
@@ -77,8 +76,8 @@ class NutritionDataAccessContractTest {
     }
 
     @Test
-    void absentWeightReferencesReturnEmptyWithoutANutritionProvider() {
-        IngredientWeightLookup references = new IngredientWeightLookup() { };
+    void absentWeightReferencesReturnEmptyWithoutNutritionProvider() {
+        IngredientWeightLookup references = new IngredientWeightLookup() {};
         Ingredient pepper = new Ingredient("pepper", 2.0, "tsp");
 
         assertTrue(references.estimateWeightInGrams(pepper, Optional.empty()).isEmpty());

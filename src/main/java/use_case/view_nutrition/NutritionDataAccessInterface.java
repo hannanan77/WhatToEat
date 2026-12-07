@@ -13,6 +13,7 @@ public interface NutritionDataAccessInterface {
 
     /**
      * Finds nutrition for the requested food.
+     *
      * @param ingredientName non-blank food name
      * @return matched nutrition, or empty if no match is available
      * @throws RuntimeException if a lookup error prevents a valid result
@@ -26,6 +27,7 @@ public interface NutritionDataAccessInterface {
      * is unavailable, implementations may return the verified nutrition and
      * any portion data already obtained, marked with
      * {@link IngredientNutritionData#isPortionLookupFailed()}.
+     *
      * @param ingredientName non-blank food name
      * @param requestedUnits canonical portion units, possibly an empty set
      * @return matched nutrition and available portions, or empty if unmatched
@@ -42,6 +44,7 @@ public interface NutritionDataAccessInterface {
      * such match exists. The default uses the ordinary portion lookup for
      * the same food. Callers may use a result for seasoning weight conversion
      * only when {@link IngredientNutritionData#isSeasoning()} is true.
+     *
      * @param ingredientName non-blank food name
      * @param requestedUnits canonical portion units, possibly an empty set
      * @return matched nutrition with its original classification, or empty

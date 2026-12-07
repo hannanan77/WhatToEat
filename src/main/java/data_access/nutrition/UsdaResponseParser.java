@@ -1,5 +1,9 @@
 package data_access.nutrition;
 
+import static data_access.nutrition.FoodTextNormalizer.identityKey;
+import static data_access.nutrition.FoodTextNormalizer.normalizeMeasure;
+
+import entity.Ingredient;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -8,15 +12,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import entity.Ingredient;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import use_case.view_nutrition.IngredientNutritionData;
-
-import static data_access.nutrition.FoodTextNormalizer.identityKey;
-import static data_access.nutrition.FoodTextNormalizer.normalizeMeasure;
 
 /** Maps USDA JSON to match candidates, nutrients and portion weights. */
 final class UsdaResponseParser {

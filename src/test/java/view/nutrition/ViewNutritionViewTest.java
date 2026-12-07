@@ -6,6 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import entity.Ingredient;
+import entity.Recipe;
+import interface_adapter.view_nutrition.ViewNutritionController;
+import interface_adapter.view_nutrition.ViewNutritionPresenter;
+import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
@@ -23,7 +28,6 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -34,12 +38,6 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
-
-import entity.Ingredient;
-import entity.Recipe;
-import interface_adapter.view_nutrition.ViewNutritionController;
-import interface_adapter.view_nutrition.ViewNutritionPresenter;
-import interface_adapter.view_nutrition.ViewNutritionViewModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -61,7 +59,7 @@ class ViewNutritionViewTest {
             new ServingResolver(recipeId -> false);
 
     @Test
-    void aFailurePublishedDuringRenderingDoesNotMixTwoDisplayStates() throws Exception {
+    void failurePublishedDuringRenderingDoesNotMixTwoDisplayStates() throws Exception {
         final ViewNutritionViewModel model = new ViewNutritionViewModel();
         final ViewNutritionPresenter presenter = new ViewNutritionPresenter(model);
         final ViewNutritionView view = onEventThread(() -> new ViewNutritionView(model));
@@ -77,8 +75,7 @@ class ViewNutritionViewTest {
                     new Thread(publishError, "nutrition-test-publisher").start();
                     try {
                         publishError.get(5, TimeUnit.SECONDS);
-                    }
-                    catch (Exception exception) {
+                    } catch (Exception exception) {
                         throw new AssertionError(exception);
                     }
                 }
@@ -280,7 +277,7 @@ class ViewNutritionViewTest {
         final ViewNutritionInteractor interactor = new ViewNutritionInteractor(
                 dataAccess, new ViewNutritionPresenter(model), Runnable::run,
                 Duration.ofSeconds(1), SERVING_RESOLVER,
-                new IngredientWeightResolver(new IngredientWeightLookup() { }));
+                new IngredientWeightResolver(new IngredientWeightLookup() {}));
         final ViewNutritionController controller = new ViewNutritionController(
                 interactor, model, (task, onFailure) -> {
                     task.run();
@@ -353,7 +350,8 @@ class ViewNutritionViewTest {
 
         assertTrue(rendered.viewModel.isTotalComplete());
         assertEquals("200 kcal", rendered.viewModel.getTotalValues()[0]);
-        assertEquals("Available — Some portion details could not be loaded.", table.getValueAt(0, 7));
+        assertEquals("Available — Some portion details could not be loaded.",
+                table.getValueAt(0, 7));
         assertEquals("Some portion details unavailable",
                 component(rendered.view, "nutrition-status-title", JLabel.class).getText());
         assertTrue(component(rendered.view, "nutrition-retry-button", JButton.class).isVisible());
@@ -387,7 +385,7 @@ class ViewNutritionViewTest {
     }
 
     @Test
-    void completeEstimatedNutritionUsesAnEstimateNoticeButNotAPartialWarning()
+    void completeEstimatedNutritionUsesEstimateNoticeWithoutPartialWarning()
             throws Exception {
         final FakeNutritionDataAccess dataAccess = new FakeNutritionDataAccess();
         dataAccess.addNutrition("Measured Ingredient", completeNutrition());
@@ -470,8 +468,7 @@ class ViewNutritionViewTest {
                 presenter.prepareFailView(inputData.getRequestId(),
                         "Nutrition service is unavailable.");
                 finished.countDown();
-            }
-            else {
+            } else {
                 retryStarted.countDown();
                 await(releaseRetry);
                 successfulInteractor.execute(inputData);
@@ -538,8 +535,7 @@ class ViewNutritionViewTest {
             assertFalse(rendered.viewModel.isError());
             assertEquals(0, countLabelsWithText(rendered.view, "Calculating..."));
             assertEquals(0, countLabelsWithText(rendered.view, "Not Available"));
-        }
-        finally {
+        } finally {
             release.countDown();
             releaseRetry.countDown();
         }
@@ -724,8 +720,7 @@ class ViewNutritionViewTest {
         final FutureTask<T> task = new FutureTask<>(action);
         if (SwingUtilities.isEventDispatchThread()) {
             task.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeAndWait(task);
         }
         return task.get();
@@ -734,8 +729,7 @@ class ViewNutritionViewTest {
     private static void await(CountDownLatch latch) {
         try {
             latch.await(2, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException exception) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }
     }
