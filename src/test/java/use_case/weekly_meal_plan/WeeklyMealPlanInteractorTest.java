@@ -3,7 +3,9 @@ package use_case.weekly_meal_plan;
 import entity.MealPlan;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -61,5 +63,43 @@ class WeeklyMealPlanInteractorTest {
 
         assertTrue(presenterCalled);
         assertTrue(mealPlan.getEntries().isEmpty());
+    }
+
+    @Test
+    void assignmentOnlyPresenterIgnoresRecipeChoicesAndReportsLoadErrors() throws IOException {
+        List<String> errors = new ArrayList<>();
+        WeeklyMealPlanOutputBoundary presenter = new WeeklyMealPlanOutputBoundary() {
+            @Override
+            public void prepareSuccessView(WeeklyMealPlanOutputData outputData) {
+                fail("Neither operation should present an updated plan.");
+            }
+
+            @Override
+            public void prepareFailView(String errorMessage) {
+                errors.add(errorMessage);
+            }
+        };
+        WeeklyMealPlanDataAccessInterface unavailableStorage = new WeeklyMealPlanDataAccessInterface() {
+            @Override
+            public MealPlan load(LocalDate weekStartDate) throws IOException {
+                throw new IOException("Storage unavailable");
+            }
+
+            @Override
+            public void save(MealPlan plan) {
+                fail("Neither operation should save the plan.");
+            }
+        };
+        WeeklyMealPlanInteractor interactor = new WeeklyMealPlanInteractor(
+                mealPlan, presenter, unavailableStorage,
+                () -> List.of(new RecipeChoice("recipe-1", "Soup", null)));
+
+        interactor.loadRecipeChoices();
+        assertTrue(errors.isEmpty());
+
+        interactor.loadPlan();
+        assertEquals(List.of(
+                "Could not load the weekly meal plan. Retry loading before editing or saving."),
+                errors);
     }
 }

@@ -48,6 +48,21 @@ class WeeklyMealPlanPersistenceTest {
     }
 
     @Test
+    void presentsMealsOnTheSameDayInMealOrder() {
+        WeeklyMealPlanViewModel draft = new WeeklyMealPlanViewModel();
+        WeeklyMealPlanController editor = controller(draft, directory);
+
+        editor.addEntry(WEDNESDAY, "Dinner", "soup");
+        editor.addEntry(WEDNESDAY, "Lunch", "salad");
+        editor.addEntry(WEDNESDAY, "Breakfast", "oats");
+
+        assertEquals(List.of(
+                WEDNESDAY + " | Breakfast | oats",
+                WEDNESDAY + " | Lunch | salad",
+                WEDNESDAY + " | Dinner | soup"), draft.getEntries());
+    }
+
+    @Test
     void movesMealsToTheSameWeekdayAndProtectsAnExistingDestination() throws Exception {
         FileWeeklyMealPlanDataAccess storage = new FileWeeklyMealPlanDataAccess(directory);
         MealPlan original = new MealPlan(MONDAY);
