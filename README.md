@@ -374,10 +374,11 @@ The application accesses USDA FoodData Central through a shared proxy, so no per
 
 ### UML Class Diagram
 <img width="1580" height="1120" alt="UML Draft" src="https://github.com/user-attachments/assets/12aeb3c3-00e7-4875-890f-d0970b4d34fc" />
-
+- [Add Recipe — UML Class Diagram](docs/images/add_recipe_uml.png)
 
 ### Sequence Diagrams
-To be added.
+
+- [Add Recipe: saving and result presentation](docs/add-recipe-sequence.md)
 
 ---
 
