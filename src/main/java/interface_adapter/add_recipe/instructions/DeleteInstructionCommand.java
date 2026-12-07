@@ -12,6 +12,12 @@ public final class DeleteInstructionCommand implements InstructionCommand {
   private String deletedText;
   private boolean executed;
 
+  /**
+   * Creates a command that deletes a step.
+   *
+   * @param draft the draft to modify
+   * @param index the zero-based index of the step to delete
+   */
   public DeleteInstructionCommand(InstructionDraft draft, int index) {
     this.draft = Objects.requireNonNull(draft);
     this.index = index;

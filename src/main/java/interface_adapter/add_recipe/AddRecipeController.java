@@ -1,11 +1,10 @@
 package interface_adapter.add_recipe;
 
-import use_case.add_recipe.AddRecipeInputBoundary;
-import use_case.add_recipe.AddRecipeInputData;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import use_case.add_recipe.AddRecipeInputBoundary;
+import use_case.add_recipe.AddRecipeInputData;
 
 /**
  * Converts form values into input data and starts the use case.
@@ -14,10 +13,24 @@ public class AddRecipeController {
 
     private final AddRecipeInputBoundary interactor;
 
+    /**
+     * Creates a controller for the Add Recipe use case.
+     *
+     * @param interactor the input boundary that runs the use case
+     */
     public AddRecipeController(AddRecipeInputBoundary interactor) {
         this.interactor = Objects.requireNonNull(interactor);
     }
 
+    /**
+     * Converts the form values and starts the Add Recipe use case.
+     *
+     * @param name the recipe name
+     * @param ingredientRows the ingredient rows entered in the form
+     * @param instructionsText the instructions, one step per line
+     * @param imageUrl the optional image URL
+     * @param servings the number of servings
+     */
     public void execute(
             String name,
             List<IngredientFormData> ingredientRows,
@@ -33,8 +46,7 @@ public class AddRecipeController {
             for (IngredientFormData row : ingredientRows) {
                 if (row == null) {
                     ingredients.add(null);
-                }
-                else {
+                } else {
                     ingredients.add(
                             new AddRecipeInputData.IngredientInputData(
                                     row.getName(),
@@ -90,6 +102,13 @@ public class AddRecipeController {
         private final Double quantity;
         private final String unit;
 
+        /**
+         * Creates the form values for one ingredient.
+         *
+         * @param name the ingredient name
+         * @param quantity the ingredient quantity
+         * @param unit the unit of measurement
+         */
         public IngredientFormData(
                 String name,
                 Double quantity,

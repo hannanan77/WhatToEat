@@ -12,6 +12,9 @@ public final class InstructionDraft {
 
   private final List<String> steps = new ArrayList<>();
 
+  /**
+   * Creates a draft containing one empty step.
+   */
   public InstructionDraft() {
     steps.add("");
   }

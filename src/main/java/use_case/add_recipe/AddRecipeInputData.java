@@ -15,6 +15,15 @@ public class AddRecipeInputData {
     private final String imageUrl;
     private final Integer servings;
 
+    /**
+     * Creates the input data for a new recipe.
+     *
+     * @param name the recipe name
+     * @param ingredients the submitted ingredients
+     * @param instructions the instruction steps
+     * @param imageUrl the optional image URL
+     * @param servings the number of servings
+     */
     public AddRecipeInputData(
             String name,
             List<IngredientInputData> ingredients,
@@ -62,6 +71,13 @@ public class AddRecipeInputData {
         private final Double quantity;
         private final String unit;
 
+        /**
+         * Creates the input data for one ingredient.
+         *
+         * @param name the ingredient name
+         * @param quantity the ingredient quantity
+         * @param unit the unit of measurement
+         */
         public IngredientInputData(
                 String name, Double quantity, String unit) {
             this.name = name;

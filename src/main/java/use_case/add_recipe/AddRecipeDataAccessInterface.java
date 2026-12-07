@@ -11,6 +11,7 @@ public interface AddRecipeDataAccessInterface {
     /**
      * Saves a recipe.
      *
+     * @param recipe the recipe to save
      * @throws IOException if the recipe cannot be saved
      */
     void save(Recipe recipe) throws IOException;

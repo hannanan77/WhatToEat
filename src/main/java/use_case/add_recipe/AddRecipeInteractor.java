@@ -2,7 +2,6 @@ package use_case.add_recipe;
 
 import entity.Ingredient;
 import entity.Recipe;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +15,12 @@ public class AddRecipeInteractor implements AddRecipeInputBoundary {
     private final AddRecipeDataAccessInterface recipeDataAccess;
     private final AddRecipeOutputBoundary presenter;
 
+    /**
+     * Creates an interactor for the Add Recipe use case.
+     *
+     * @param recipeDataAccess the storage used to save recipes
+     * @param presenter the output boundary that reports results
+     */
     public AddRecipeInteractor(
             AddRecipeDataAccessInterface recipeDataAccess,
             AddRecipeOutputBoundary presenter) {
@@ -49,16 +54,14 @@ public class AddRecipeInteractor implements AddRecipeInputBoundary {
                     imageUrl,
                     inputData.getServings()
             );
-        }
-        catch (IllegalArgumentException exception) {
+        } catch (IllegalArgumentException exception) {
             presenter.prepareFailView(exception.getMessage());
             return;
         }
 
         try {
             recipeDataAccess.save(recipe);
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             presenter.prepareFailView(
                     "The recipe could not be saved. Please try again.");
             return;

@@ -1,10 +1,9 @@
 package app;
 
 import data_access.FileRecipeLibraryDataAccess;
-import view.AddRecipeView;
-
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import view.AddRecipeView;
 
 /**
  * Opens Add Recipe independently for manual development checks.

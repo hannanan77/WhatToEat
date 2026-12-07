@@ -3,11 +3,10 @@ package app;
 import interface_adapter.add_recipe.AddRecipeController;
 import interface_adapter.add_recipe.AddRecipePresenter;
 import interface_adapter.add_recipe.AddRecipeViewModel;
+import javax.swing.SwingUtilities;
 import use_case.add_recipe.AddRecipeDataAccessInterface;
 import use_case.add_recipe.AddRecipeInteractor;
 import view.AddRecipeView;
-
-import javax.swing.SwingUtilities;
 
 /**
  * Creates and connects the components for the Add Recipe use case.
