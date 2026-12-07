@@ -1,24 +1,22 @@
 package data_access;
 
+import entity.Ingredient;
+import entity.Recipe;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-
-import entity.Ingredient;
-import entity.Recipe;
 import use_case.add_recipe.AddRecipeDataAccessInterface;
-import use_case.recipe_library.OnlineRecipe;
 import use_case.recipe_library.DuplicateRecipeException;
+import use_case.recipe_library.OnlineRecipe;
 import use_case.recipe_library.RecipeLibraryDataAccessInterface;
 import use_case.recipe_library.RecipeLibraryRecord;
 
@@ -30,6 +28,11 @@ public class FileRecipeLibraryDataAccess implements
 
     private final Path file;
 
+    /**
+     * Stores recipes in the given JSON file.
+     *
+     * @param file library file
+     */
     public FileRecipeLibraryDataAccess(Path file) {
         this.file = file;
     }
@@ -129,8 +132,7 @@ public class FileRecipeLibraryDataAccess implements
                 objects.add(recipes.getJSONObject(index));
             }
             return objects;
-        }
-        catch (JSONException exception) {
+        } catch (JSONException exception) {
             throw new IOException("Saved recipes could not be read.", exception);
         }
     }
@@ -152,12 +154,10 @@ public class FileRecipeLibraryDataAccess implements
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
                         StandardCopyOption.REPLACE_EXISTING);
-            }
-            catch (AtomicMoveNotSupportedException exception) {
+            } catch (AtomicMoveNotSupportedException exception) {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
-        }
-        finally {
+        } finally {
             Files.deleteIfExists(temporary);
         }
     }
@@ -229,8 +229,7 @@ public class FileRecipeLibraryDataAccess implements
                     nullableText(json, "sourceId"),
                     nullableText(json, "sourceName"),
                     nullableText(json, "attribution"));
-        }
-        catch (RuntimeException exception) {
+        } catch (RuntimeException exception) {
             throw new IOException("Saved recipes could not be read.", exception);
         }
     }

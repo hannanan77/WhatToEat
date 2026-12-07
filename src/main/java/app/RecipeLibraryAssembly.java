@@ -29,6 +29,8 @@ public final class RecipeLibraryAssembly {
     private final BrowseSavedRecipesController browseController;
 
     /**
+     * Wires browse, search, import, resolve, and delete for one panel.
+     *
      * @param library shared saved-recipe storage
      * @param images shared imported-image cache
      * @param gateway shared TheMealDB gateway
@@ -50,7 +52,7 @@ public final class RecipeLibraryAssembly {
                                 gateway, library, searchPresenter),
                         searchPresenter,
                         viewModel);
-        ImportRecipeController importController =
+        final ImportRecipeController importController =
                 new ImportRecipeController(
                         new ImportRecipeInteractor(
                                 gateway,
@@ -59,7 +61,7 @@ public final class RecipeLibraryAssembly {
                                 new ImportRecipePresenter(
                                         viewModel, browseController::execute)),
                         viewModel);
-        ResolveSelectedRecipeController selectionController =
+        final ResolveSelectedRecipeController selectionController =
                 new ResolveSelectedRecipeController(
                         new ResolveSelectedRecipeInteractor(library, gateway));
 
@@ -84,10 +86,18 @@ public final class RecipeLibraryAssembly {
         return view;
     }
 
+    /**
+     * Loads the saved collection into the panel.
+     */
     public void loadCollection() {
         browseController.execute();
     }
 
+    /**
+     * Loads the saved collection, then runs the callback on the Swing thread.
+     *
+     * @param onLoaded callback run after the collection is published
+     */
     public void loadCollection(Runnable onLoaded) {
         browseController.execute(onLoaded);
     }

@@ -1,7 +1,6 @@
 package view.recipe_library;
 
 import java.awt.Color;
-
 import view.UiTheme;
 
 /**
@@ -21,6 +20,5 @@ public final class EditorialTheme {
     /** Swing arc diameter, matching {@link view.components.ThemeCard}. */
     public static final int CORNER_ARC = UiTheme.CARD_RADIUS * 2;
 
-    private EditorialTheme() {
-    }
+    private EditorialTheme() {}
 }

@@ -1,9 +1,8 @@
 package use_case.recipe_library;
 
+import entity.Recipe;
 import java.io.IOException;
 import java.util.Optional;
-
-import entity.Recipe;
 
 /**
  * Loads the complete recipe for the current selection.
@@ -20,6 +19,12 @@ public class ResolveSelectedRecipeInteractor {
     private final RecipeLibraryDataAccessInterface library;
     private final OnlineRecipeGateway gateway;
 
+    /**
+     * Creates an interactor that loads the recipe for the current selection.
+     *
+     * @param library saved recipe storage
+     * @param gateway online recipe catalogue
+     */
     public ResolveSelectedRecipeInteractor(RecipeLibraryDataAccessInterface library,
                                            OnlineRecipeGateway gateway) {
         this.library = library;
@@ -43,8 +48,7 @@ public class ResolveSelectedRecipeInteractor {
     private Result resolveSaved(String recipeId) {
         try {
             return recipeFrom(library.findById(recipeId), SAVED_MISSING);
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             return Result.failure(SAVED_UNREADABLE);
         }
     }
@@ -55,8 +59,7 @@ public class ResolveSelectedRecipeInteractor {
             if (saved.isPresent() && saved.get().getRecipe() != null) {
                 return Result.success(saved.get().getRecipe());
             }
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             return Result.failure(SAVED_UNREADABLE);
         }
 
@@ -67,8 +70,7 @@ public class ResolveSelectedRecipeInteractor {
             }
             OnlineRecipe online = found.get();
             return Result.success(online.toRecipe(online.getRemoteImageUrl()));
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             return Result.failure(SearchOnlineRecipesInteractor.failureMessage(exception));
         }
     }
@@ -93,10 +95,22 @@ public class ResolveSelectedRecipeInteractor {
             this.error = error;
         }
 
+        /**
+         * Returns a result that contains the loaded recipe.
+         *
+         * @param recipe loaded recipe
+         * @return successful result
+         */
         public static Result success(Recipe recipe) {
             return new Result(recipe, null);
         }
 
+        /**
+         * Returns a result that explains why the recipe was not loaded.
+         *
+         * @param error message for the user
+         * @return failed result
+         */
         public static Result failure(String error) {
             return new Result(null, error);
         }

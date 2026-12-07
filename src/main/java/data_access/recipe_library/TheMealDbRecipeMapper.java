@@ -1,15 +1,13 @@
 package data_access.recipe_library;
 
+import entity.Ingredient;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-
-import entity.Ingredient;
 import use_case.recipe_library.OnlineRecipe;
 
 /**
@@ -18,13 +16,26 @@ import use_case.recipe_library.OnlineRecipe;
  */
 public final class TheMealDbRecipeMapper {
 
-    private TheMealDbRecipeMapper() {
-    }
+    private TheMealDbRecipeMapper() {}
 
+    /**
+     * Converts a name-search document into recipes.
+     *
+     * @param json TheMealDB search document
+     * @return recipes that have a name, an ingredient, and a step
+     * @throws IOException when the document cannot be read
+     */
     public static List<OnlineRecipe> mapSearchResponse(String json) throws IOException {
         return mapMeals(readMeals(json));
     }
 
+    /**
+     * Converts a meal-lookup document into one recipe.
+     *
+     * @param json TheMealDB lookup document
+     * @return the recipe, or empty when the document has none
+     * @throws IOException when the document cannot be read
+     */
     public static Optional<OnlineRecipe> mapLookupResponse(String json) throws IOException {
         List<OnlineRecipe> recipes = mapMeals(readMeals(json));
         if (recipes.isEmpty()) {
@@ -43,8 +54,7 @@ public final class TheMealDbRecipeMapper {
                 return new JSONArray();
             }
             return root.getJSONArray("meals");
-        }
-        catch (JSONException exception) {
+        } catch (JSONException exception) {
             throw new IOException("TheMealDB returned data that could not be read.", exception);
         }
     }

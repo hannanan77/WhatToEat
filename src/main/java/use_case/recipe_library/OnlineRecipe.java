@@ -1,11 +1,10 @@
 package use_case.recipe_library;
 
+import entity.Ingredient;
+import entity.Recipe;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-
-import entity.Ingredient;
-import entity.Recipe;
 
 /**
  * A recipe returned by TheMealDB before the user chooses to import it.
@@ -25,6 +24,16 @@ public final class OnlineRecipe {
     private final List<Ingredient> ingredients;
     private final List<String> instructions;
 
+    /**
+     * Copies the catalogue fields for one meal.
+     *
+     * @param mealId catalogue meal id
+     * @param name recipe name
+     * @param category recipe category
+     * @param remoteImageUrl image address from the catalogue
+     * @param ingredients ingredients in the catalogue order
+     * @param instructions cooking steps in the catalogue order
+     */
     public OnlineRecipe(String mealId,
                         String name,
                         String category,
@@ -70,10 +79,21 @@ public final class OnlineRecipe {
         return IMPORTED_RECIPE_PREFIX + mealId;
     }
 
+    /**
+     * Reports whether an id belongs to an imported catalogue recipe.
+     *
+     * @param recipeId recipe id to test
+     * @return whether the id uses the imported-recipe prefix
+     */
     public static boolean isImportedRecipeId(String recipeId) {
         return recipeId != null && recipeId.startsWith(IMPORTED_RECIPE_PREFIX);
     }
 
+    /**
+     * Returns the id this meal will use after it is imported.
+     *
+     * @return saved recipe id for this meal
+     */
     public String recipeId() {
         return idForMeal(mealId);
     }

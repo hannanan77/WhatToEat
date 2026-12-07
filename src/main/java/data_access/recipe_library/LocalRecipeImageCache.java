@@ -7,9 +7,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
 import javax.imageio.ImageIO;
-
 import use_case.recipe_library.RecipeImageCache;
 
 /**
@@ -19,10 +17,20 @@ public class LocalRecipeImageCache implements RecipeImageCache {
 
     private final Path directory;
 
+    /**
+     * Stores imported images in the given directory.
+     *
+     * @param directory directory that receives the image files
+     */
     public LocalRecipeImageCache(Path directory) {
         this.directory = directory;
     }
 
+    /**
+     * Returns the image directory used by the running application.
+     *
+     * @return the default image directory under the user home
+     */
     public static Path defaultDirectory() {
         return Path.of(System.getProperty("user.home"), ".whattoeat", "images");
     }

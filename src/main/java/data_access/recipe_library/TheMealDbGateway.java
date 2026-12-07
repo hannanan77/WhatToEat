@@ -10,7 +10,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
-
 import use_case.recipe_library.OnlineRecipe;
 import use_case.recipe_library.OnlineRecipeGateway;
 
@@ -27,6 +26,9 @@ public class TheMealDbGateway implements OnlineRecipeGateway {
     private final String searchUrl;
     private final String lookupUrl;
 
+    /**
+     * Creates a gateway for the public TheMealDB developer API.
+     */
     public TheMealDbGateway() {
         this(SEARCH_URL, LOOKUP_URL);
     }

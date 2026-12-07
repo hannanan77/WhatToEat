@@ -1,5 +1,9 @@
 package view.recipe_library;
 
+import entity.Recipe;
+import interface_adapter.recipe_library.RecipeBrowserViewModel;
+import interface_adapter.recipe_library.RecipeDisplayData;
+import interface_adapter.recipe_library.RecipeSelectionResolver;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -18,7 +22,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -37,11 +40,6 @@ import javax.swing.SwingWorker;
 import javax.swing.border.LineBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-
-import entity.Recipe;
-import interface_adapter.recipe_library.RecipeDisplayData;
-import interface_adapter.recipe_library.RecipeBrowserViewModel;
-import interface_adapter.recipe_library.RecipeSelectionResolver;
 import view.UiTheme;
 import view.components.ThemeButton;
 import view.components.UiComponents;
@@ -65,21 +63,14 @@ public class RecipesPanel extends JPanel {
 
     private final JTextField searchField = new JTextField();
     private final JLabel statusLabel = new JLabel(" ");
-    private Runnable onlineSearchAction = () -> {
-    };
-    private Runnable showCollectionAction = () -> {
-    };
+    private Runnable onlineSearchAction = () -> {};
+    private Runnable showCollectionAction = () -> {};
     private Consumer<String> deleteAction;
-    private Consumer<String> importAction = externalId -> {
-    };
-    private Consumer<Recipe> recipeSelectionAction = recipe -> {
-    };
-    private Runnable recipeSelectionClearedAction = () -> {
-    };
-    private Consumer<String> recipeSelectionFailedAction = message -> {
-    };
-    private BiConsumer<Recipe, Component> viewNutritionAction = (recipe, source) -> {
-    };
+    private Consumer<String> importAction = externalId -> {};
+    private Consumer<Recipe> recipeSelectionAction = recipe -> {};
+    private Runnable recipeSelectionClearedAction = () -> {};
+    private Consumer<String> recipeSelectionFailedAction = message -> {};
+    private BiConsumer<Recipe, Component> viewNutritionAction = (recipe, source) -> {};
     private RecipeSelectionResolver recipeResolver;
     private Recipe resolvedRecipe;
     private JButton viewNutritionButton;
@@ -95,6 +86,9 @@ public class RecipesPanel extends JPanel {
     private int imageRequest;
     private int selectionRequest;
 
+    /**
+     * Creates an empty recipe browser. Actions and recipes are attached later.
+     */
     public RecipesPanel() {
         setName("recipes-panel");
         setBackground(EditorialTheme.BACKGROUND);
@@ -132,17 +126,12 @@ public class RecipesPanel extends JPanel {
     }
 
     /**
-     * Replaces the recipes shown in this panel.
-     * Null is treated as an empty collection. Call this on the Swing thread
-     * when a future BrowseRecipesViewModel publishes a new list.
-     */
-    /**
      * Shows blank card outlines for layout preview.
      * The cards contain no recipe names, ingredients, or instructions.
      */
     public void showEmptyCardFrames(int count) {
         Runnable update = () -> {
-            boolean dropSelection = selectedId != null;
+            final boolean dropSelection = selectedId != null;
             recipes.clear();
             selectedId = null;
             frameSelection = false;
@@ -157,12 +146,16 @@ public class RecipesPanel extends JPanel {
         };
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }
 
+    /**
+     * Shows the recipes and status published by the browser state.
+     *
+     * @param viewModel state shared with the recipe library use cases
+     */
     public void bind(RecipeBrowserViewModel viewModel) {
         viewModel.addPropertyChangeListener(event -> {
             setStatusMessage(viewModel.getStatus());
@@ -175,20 +168,25 @@ public class RecipesPanel extends JPanel {
     }
 
     public void setOnlineSearchAction(Runnable action) {
-        onlineSearchAction = action == null ? () -> { } : action;
+        onlineSearchAction = action == null ? () -> {} : action;
     }
 
     public void setShowCollectionAction(Runnable action) {
-        showCollectionAction = action == null ? () -> { } : action;
+        showCollectionAction = action == null ? () -> {} : action;
     }
 
+    /**
+     * Receives the id of a saved recipe when its card is deleted.
+     *
+     * @param action deletion handler, or null to leave cards without a delete control
+     */
     public void setDeleteAction(Consumer<String> action) {
         deleteAction = action;
         rebuildCards();
     }
 
     public void setImportAction(Consumer<String> action) {
-        importAction = action == null ? externalId -> { } : action;
+        importAction = action == null ? externalId -> {} : action;
     }
 
     /**
@@ -196,7 +194,7 @@ public class RecipesPanel extends JPanel {
      * It is not called with an id, display data, or a failed lookup.
      */
     public void setRecipeSelectionAction(Consumer<Recipe> action) {
-        recipeSelectionAction = action == null ? recipe -> { } : action;
+        recipeSelectionAction = action == null ? recipe -> {} : action;
     }
 
     /**
@@ -204,11 +202,12 @@ public class RecipesPanel extends JPanel {
      * recipe is chosen.
      */
     public void setRecipeSelectionClearedAction(Runnable action) {
-        recipeSelectionClearedAction = action == null ? () -> { } : action;
+        recipeSelectionClearedAction = action == null ? () -> {} : action;
     }
 
     /**
      * Identifies the selected card while the full recipe is loading.
+     *
      * @return the selected ID, or null if there is no selection
      */
     public String getSelectedRecipeId() {
@@ -220,7 +219,7 @@ public class RecipesPanel extends JPanel {
      * The argument is a short message for the caller to show or ignore.
      */
     public void setRecipeSelectionFailedAction(Consumer<String> action) {
-        recipeSelectionFailedAction = action == null ? message -> { } : action;
+        recipeSelectionFailedAction = action == null ? message -> {} : action;
     }
 
     /**
@@ -237,36 +236,46 @@ public class RecipesPanel extends JPanel {
      * Clicks are ignored until a recipe has loaded, and a missing action is safe.
      */
     public void setViewNutritionAction(BiConsumer<Recipe, Component> action) {
-        viewNutritionAction = action == null ? (recipe, source) -> { } : action;
+        viewNutritionAction = action == null ? (recipe, source) -> {} : action;
     }
 
     public String getSearchText() {
         return searchField.getText();
     }
 
+    /**
+     * Replaces the status line. A blank message leaves a single space.
+     *
+     * @param message status text, or null
+     */
     public void setStatusMessage(String message) {
         Runnable update = () -> statusLabel.setText(message == null || message.isBlank()
                 ? " " : message);
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }
 
+    /**
+     * Replaces the recipes shown in this panel.
+     * Null is treated as an empty collection. Call this on the Swing thread
+     * when a future BrowseRecipesViewModel publishes a new list.
+     *
+     * @param recipes recipes to show, or null for none
+     */
     public void setRecipes(List<RecipeDisplayData> recipes) {
         Runnable update = () -> applyRecipes(recipes);
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }
 
     private void applyRecipes(List<RecipeDisplayData> recipes) {
-        String previousId = selectedId;
+        final String previousId = selectedId;
         emptyFrameCount = 0;
         frameSelection = false;
         this.recipes.clear();
@@ -373,8 +382,7 @@ public class RecipesPanel extends JPanel {
 
         if (emptyFrameCount > 0 && recipes.isEmpty()) {
             addFrameCards();
-        }
-        else if (visible.isEmpty()) {
+        } else if (visible.isEmpty()) {
             GridBagConstraints constraints = new GridBagConstraints();
             constraints.weightx = 1;
             constraints.weighty = 1;
@@ -382,8 +390,7 @@ public class RecipesPanel extends JPanel {
             cardList.add(listMessage(query.isEmpty()
                     ? "No recipes yet"
                     : "No matching recipes"), constraints);
-        }
-        else {
+        } else {
             int row = 0;
             for (RecipeDisplayData recipe : visible) {
                 GridBagConstraints constraints = new GridBagConstraints();
@@ -434,7 +441,7 @@ public class RecipesPanel extends JPanel {
     private void addFrameCards() {
         int row = 0;
         for (int index = 1; index <= emptyFrameCount; index++) {
-            String frameId = "frame-" + index;
+            final String frameId = "frame-" + index;
             GridBagConstraints constraints = new GridBagConstraints();
             constraints.gridy = row;
             constraints.weightx = 1;
@@ -477,7 +484,7 @@ public class RecipesPanel extends JPanel {
     private void selectRecipe(String recipeId) {
         selectedId = recipeId;
         frameSelection = false;
-        int request = ++selectionRequest;
+        final int request = ++selectionRequest;
         clearResolvedRecipe();
         recipeSelectionClearedAction.run();
         for (Component component : cardList.getComponents()) {
@@ -522,8 +529,7 @@ public class RecipesPanel extends JPanel {
         };
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }
@@ -541,8 +547,7 @@ public class RecipesPanel extends JPanel {
         };
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }
@@ -575,8 +580,7 @@ public class RecipesPanel extends JPanel {
             detailContent.add(frameBar(300, 12, UiTheme.TEXT_SECONDARY));
             detailContent.add(Box.createVerticalStrut(UiTheme.SPACE_LG));
             addViewNutritionButton(LEFT_ALIGNMENT);
-        }
-        else if (selected == null) {
+        } else if (selected == null) {
             detailContent.add(Box.createVerticalGlue());
             JLabel message = new JLabel("Select a recipe to explore.");
             message.setName("recipes-detail-message");
@@ -593,8 +597,7 @@ public class RecipesPanel extends JPanel {
             detailContent.add(Box.createVerticalStrut(UiTheme.SPACE_LG));
             addViewNutritionButton(CENTER_ALIGNMENT);
             detailContent.add(Box.createVerticalGlue());
-        }
-        else {
+        } else {
             detailContent.add(imageArea(selected.getImageUrl()));
             detailContent.add(Box.createVerticalStrut(22));
             detailContent.add(detailName(selected.getName()));
@@ -718,8 +721,7 @@ public class RecipesPanel extends JPanel {
     private static Image readWorkerImage(SwingWorker<Image, Void> worker) {
         try {
             return worker.get();
-        }
-        catch (Exception exception) {
+        } catch (Exception exception) {
             return null;
         }
     }
@@ -749,8 +751,7 @@ public class RecipesPanel extends JPanel {
                 return null;
             }
             return ImageIO.read(file);
-        }
-        catch (Exception exception) {
+        } catch (Exception exception) {
             return null;
         }
     }
@@ -763,8 +764,7 @@ public class RecipesPanel extends JPanel {
         if (imageUrl.regionMatches(true, 0, "file:", 0, 5)) {
             try {
                 return new File(new URI(imageUrl));
-            }
-            catch (URISyntaxException exception) {
+            } catch (URISyntaxException exception) {
                 return null;
             }
         }

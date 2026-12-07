@@ -1,19 +1,25 @@
 package interface_adapter.recipe_library;
 
+import entity.Recipe;
 import java.util.ArrayList;
 import java.util.List;
-
 import javax.swing.SwingUtilities;
-
-import entity.Recipe;
 import use_case.recipe_library.BrowseSavedRecipesOutputBoundary;
 import use_case.recipe_library.BrowseSavedRecipesOutputData;
 import use_case.recipe_library.RecipeLibraryRecord;
 
+/**
+ * Presents the saved collection on the Swing thread.
+ */
 public class BrowseSavedRecipesPresenter implements BrowseSavedRecipesOutputBoundary {
 
     private final RecipeBrowserViewModel viewModel;
 
+    /**
+     * Creates a presenter that updates the shared browser state.
+     *
+     * @param viewModel state shown by the recipe browser
+     */
     public BrowseSavedRecipesPresenter(RecipeBrowserViewModel viewModel) {
         this.viewModel = viewModel;
     }
@@ -35,8 +41,7 @@ public class BrowseSavedRecipesPresenter implements BrowseSavedRecipesOutputBoun
         Runnable update = () -> viewModel.setStatus(errorMessage);
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }
@@ -60,8 +65,7 @@ public class BrowseSavedRecipesPresenter implements BrowseSavedRecipesOutputBoun
         Runnable update = () -> viewModel.setRecipes(recipes, status);
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }

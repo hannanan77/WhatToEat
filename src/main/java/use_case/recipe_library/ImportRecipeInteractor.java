@@ -1,9 +1,8 @@
 package use_case.recipe_library;
 
+import entity.Recipe;
 import java.io.IOException;
 import java.util.Optional;
-
-import entity.Recipe;
 
 /**
  * Saves one previously previewed TheMealDB recipe when the user imports it.
@@ -15,6 +14,14 @@ public class ImportRecipeInteractor implements ImportRecipeInputBoundary {
     private final RecipeImageCache imageCache;
     private final ImportRecipeOutputBoundary presenter;
 
+    /**
+     * Creates an interactor that saves one previewed online recipe.
+     *
+     * @param gateway online recipe catalogue
+     * @param library saved recipe storage
+     * @param imageCache cache for imported images
+     * @param presenter import presentation boundary
+     */
     public ImportRecipeInteractor(OnlineRecipeGateway gateway,
                                   RecipeLibraryDataAccessInterface library,
                                   RecipeImageCache imageCache,
@@ -55,11 +62,9 @@ public class ImportRecipeInteractor implements ImportRecipeInputBoundary {
                     OnlineRecipe.ATTRIBUTION);
             presenter.prepareSuccessView(new ImportRecipeOutputData(
                     recipe.getId(), recipe.getName()));
-        }
-        catch (DuplicateRecipeException exception) {
+        } catch (DuplicateRecipeException exception) {
             presenter.prepareFailView("This recipe is already in your collection.");
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             presenter.prepareFailView(SearchOnlineRecipesInteractor.failureMessage(exception));
         }
     }
@@ -70,8 +75,7 @@ public class ImportRecipeInteractor implements ImportRecipeInputBoundary {
             if (cached != null && !cached.isBlank()) {
                 return cached;
             }
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             // The recipe can still be saved and previewed without a local image.
         }
         return recipe.getRemoteImageUrl();

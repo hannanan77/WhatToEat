@@ -1,15 +1,23 @@
 package interface_adapter.recipe_library;
 
+import entity.Ingredient;
 import java.util.ArrayList;
 import java.util.List;
 
-import entity.Ingredient;
-
+/**
+ * Formats saved ingredients as the lines shown on a recipe card.
+ */
 public final class IngredientText {
 
     private IngredientText() {
     }
 
+    /**
+     * Formats each ingredient as one display line.
+     *
+     * @param ingredients ingredients in recipe order
+     * @return one line per ingredient
+     */
     public static List<String> lines(List<Ingredient> ingredients) {
         List<String> lines = new ArrayList<>();
         for (Ingredient ingredient : ingredients) {
@@ -17,8 +25,7 @@ public final class IngredientText {
                 lines.add(unspecified(ingredient.getUnit())
                         ? ingredient.getName()
                         : ingredient.getName() + " (" + ingredient.getUnit() + ")");
-            }
-            else {
+            } else {
                 lines.add(formatQuantity(ingredient.getQuantity())
                         + " " + ingredient.getUnit() + " " + ingredient.getName());
             }

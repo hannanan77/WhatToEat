@@ -1,11 +1,9 @@
 package view.recipe_library;
 
 import java.awt.Dimension;
-
 import javax.swing.JPanel;
 import javax.swing.JViewport;
 import javax.swing.Scrollable;
-
 import view.UiTheme;
 
 /**

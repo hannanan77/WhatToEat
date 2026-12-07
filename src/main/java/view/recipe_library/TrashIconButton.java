@@ -12,10 +12,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.RoundRectangle2D;
-
 import javax.swing.JComponent;
 import javax.swing.Timer;
-
 import view.UiTheme;
 
 /**
@@ -110,8 +108,7 @@ final class TrashIconButton extends JComponent {
         press = step(press, pressed ? 1f : 0f, 0.35f);
         if (hovered) {
             wiggle += 0.38f;
-        }
-        else {
+        } else {
             wiggle *= 0.72f;
         }
         repaint();
@@ -135,7 +132,7 @@ final class TrashIconButton extends JComponent {
         int width = getWidth();
         int height = getHeight();
         float scale = 1f + 0.12f * hover - 0.08f * press;
-        double swing = Math.sin(wiggle) * 0.10 * hover;
+        final double swing = Math.sin(wiggle) * 0.10 * hover;
 
         if (hover > 0.02f) {
             Color wash = new Color(UiTheme.ERROR.getRed(), UiTheme.ERROR.getGreen(),
@@ -144,7 +141,7 @@ final class TrashIconButton extends JComponent {
             graphics2D.fillRoundRect(1, 1, width - 2, height - 2, 14, 14);
         }
 
-        AffineTransform transform = graphics2D.getTransform();
+        final AffineTransform transform = graphics2D.getTransform();
         graphics2D.translate(width / 2.0, height / 2.0);
         graphics2D.scale(scale, scale);
         graphics2D.rotate(swing);
@@ -165,7 +162,8 @@ final class TrashIconButton extends JComponent {
         float bodyHeight = 12f;
         float bodyLeft = centerX - bodyWidth / 2f;
         float bodyTop = centerY - 2f;
-        graphics2D.draw(new RoundRectangle2D.Float(bodyLeft, bodyTop, bodyWidth, bodyHeight, 3.5f, 3.5f));
+        graphics2D.draw(new RoundRectangle2D.Float(
+                bodyLeft, bodyTop, bodyWidth, bodyHeight, 3.5f, 3.5f));
         graphics2D.drawLine(Math.round(centerX - 2), Math.round(bodyTop + 3),
                 Math.round(centerX - 2), Math.round(bodyTop + bodyHeight - 3));
         graphics2D.drawLine(Math.round(centerX + 2), Math.round(bodyTop + 3),
