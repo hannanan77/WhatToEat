@@ -1,0 +1,110 @@
+@startuml view-nutrition-class
+!pragma layout elk
+top to bottom direction
+title View Nutrition
+set separator none
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam linetype ortho
+skinparam nodesep 32
+skinparam ranksep 38
+
+skinparam package {
+  FontStyle bold
+  BorderColor #666666
+}
+
+package "view.nutrition" {
+  class ViewNutritionDialog {
+    +showForRecipe(recipe, opener)
+  }
+  class ViewNutritionView {
+    +requestNutrition()
+    +propertyChange(event)
+  }
+}
+
+package "interface_adapter.view_nutrition" {
+  class ViewNutritionController {
+    +execute(recipe)
+    +prefetch(recipe)
+  }
+  class ViewNutritionPresenter {
+    +prepareSuccessView(outputData)
+    +prepareFailView(requestId, errorMessage)
+  }
+  class ViewNutritionViewModel {
+    ~setLoading(requestId, recipeName, servings)
+    ~setNutrition(...)
+    ~setError(requestId, errorMessage)
+    +snapshot(): DisplayState
+  }
+}
+
+package "use_case.view_nutrition" {
+  interface ViewNutritionInputBoundary {
+    +execute(inputData)
+  }
+  interface ViewNutritionOutputBoundary {
+    +prepareSuccessView(outputData)
+    +prepareFailView(requestId, errorMessage)
+  }
+  class ViewNutritionInteractor {
+    +execute(inputData)
+  }
+  interface NutritionDataAccessInterface {
+    +findNutrition(ingredientName)
+    +findNutritionWithPortions(ingredientName, requestedUnits)
+  }
+  class IngredientWeightResolver
+  interface IngredientWeightLookup {
+    +findRecipePortion(recipeId, ingredient, knownServings)
+    +estimateWeightInGrams(ingredient, selectedFoodIdentity)
+  }
+}
+
+package "data_access.nutrition" {
+  class UsdaNutritionDataAccess {
+    +findNutrition(ingredientName)
+    +findNutritionWithPortions(ingredientName, requestedUnits)
+  }
+}
+
+package "entity" {
+  class Recipe {
+    +getIngredients(): List<Ingredient>
+    +getServings(): Integer
+  }
+  class Ingredient {
+    +getWeightInGrams(): Double
+  }
+}
+
+ViewNutritionDialog ..> ViewNutritionView
+ViewNutritionView ..> ViewNutritionController
+ViewNutritionView ..> ViewNutritionViewModel : reads state
+ViewNutritionController ..> ViewNutritionInputBoundary
+ViewNutritionController ..> ViewNutritionViewModel : starts loading
+ViewNutritionPresenter ..> ViewNutritionViewModel : publishes result
+ViewNutritionPresenter ..|> ViewNutritionOutputBoundary
+ViewNutritionInteractor ..|> ViewNutritionInputBoundary
+ViewNutritionInteractor ..> ViewNutritionOutputBoundary
+ViewNutritionInteractor ..> NutritionDataAccessInterface
+ViewNutritionInteractor ..> IngredientWeightResolver
+IngredientWeightResolver ..> IngredientWeightLookup
+UsdaNutritionDataAccess ..|> NutritionDataAccessInterface
+UsdaNutritionDataAccess ..|> IngredientWeightLookup
+ViewNutritionInteractor ..> Recipe
+IngredientWeightResolver ..> Ingredient
+Recipe --> "1..*" Ingredient : ingredients
+
+
+
+legend bottom
+  Dashed arrow: source dependency. Hollow triangle: implements.
+  NutritionAssembly wires one UsdaNutritionDataAccess into both lookup interfaces.
+endlegend
+@enduml
