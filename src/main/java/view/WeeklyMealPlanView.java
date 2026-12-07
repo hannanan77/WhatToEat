@@ -3,40 +3,15 @@ package view;
 import entity.MealPlanEntry;
 import interface_adapter.weekly_meal_plan.WeeklyMealPlanController;
 import interface_adapter.weekly_meal_plan.WeeklyMealPlanViewModel;
-import view.components.ThemeButton;
-import view.components.ThemeCard;
-
-import javax.imageio.ImageIO;
-import javax.swing.AbstractButton;
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.DefaultListCellRenderer;
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JList;
-import javax.swing.KeyStroke;
-import javax.swing.ListSelectionModel;
-import javax.swing.JFileChooser;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
-import javax.swing.plaf.basic.BasicButtonUI;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Dialog;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -53,16 +28,40 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.AttributedString;
 import java.time.LocalDate;
-import java.util.function.Consumer;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Comparator;
+import java.util.function.Consumer;
+import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.plaf.basic.BasicButtonUI;
+import view.components.ThemeButton;
+import view.components.ThemeCard;
 
 /** Weekly calendar that uses recipe IDs from the recipe collection supplied by the host. */
 public class WeeklyMealPlanView extends JPanel {
@@ -95,6 +94,7 @@ public class WeeklyMealPlanView extends JPanel {
     private final JPanel weekColumn = new JPanel(new BorderLayout());
     private final Consumer<String> openRecipe;
 
+    /** Builds the meal calendar for the selected week. */
     public WeeklyMealPlanView(WeeklyMealPlanController controller,
                               WeeklyMealPlanViewModel viewModel, LocalDate weekStart,
                               Consumer<String> openRecipe) {
@@ -163,6 +163,7 @@ public class WeeklyMealPlanView extends JPanel {
         refresh();
     }
 
+    /** Places the week sidebar beside the meal calendar. */
     public void setWeekSidebar(JComponent sidebar) {
         weekColumn.removeAll();
         weekColumn.add(sidebar, BorderLayout.NORTH);
@@ -232,6 +233,7 @@ public class WeeklyMealPlanView extends JPanel {
         return bar;
     }
 
+    /** Refreshes the saved recipe names shown on the calendar. */
     public void refreshRecipeNames() {
         try {
             loadCollection();
@@ -248,7 +250,7 @@ public class WeeklyMealPlanView extends JPanel {
     private void refresh() {
         clear.setEnabled(!viewModel.hasLoadFailed());
         retryLoad.setVisible(viewModel.hasLoadFailed());
-        List<MealPlanEntry> assignments = viewModel.getAssignments();
+        final List<MealPlanEntry> assignments = viewModel.getAssignments();
         calendar.removeAll();
         dayHeaders.clear();
         calendar.add(heading("Meal", MINT, FOREST));
@@ -325,7 +327,8 @@ public class WeeklyMealPlanView extends JPanel {
                         openRecipe.accept(recipeId);
                     } else {
                         JOptionPane.showMessageDialog(this,
-                                "This recipe is no longer in My Collection. Use Replace to choose a saved recipe.",
+                                "This recipe is no longer in My Collection. "
+                                        + "Use Replace to choose a saved recipe.",
                                 "Recipe unavailable", JOptionPane.INFORMATION_MESSAGE);
                     }
                 });
@@ -368,11 +371,9 @@ public class WeeklyMealPlanView extends JPanel {
                             photos.put(location, Optional.of(photo));
                             calendar.repaint();
                         }
-                    }
-                    catch (InterruptedException exception) {
+                    } catch (InterruptedException exception) {
                         Thread.currentThread().interrupt();
-                    }
-                    catch (java.util.concurrent.ExecutionException exception) {
+                    } catch (java.util.concurrent.ExecutionException exception) {
                         // A failed photo leaves the plain-text card available.
                     }
                 }
@@ -386,16 +387,14 @@ public class WeeklyMealPlanView extends JPanel {
             BufferedImage image;
             if (location.regionMatches(true, 0, "file:", 0, 5)) {
                 image = ImageIO.read(Path.of(URI.create(location)).toFile());
-            }
-            else if (location.startsWith("https://") || location.startsWith("http://")) {
+            } else if (location.startsWith("https://") || location.startsWith("http://")) {
                 URLConnection connection = URI.create(location).toURL().openConnection();
                 connection.setConnectTimeout(4000);
                 connection.setReadTimeout(4000);
                 try (InputStream stream = connection.getInputStream()) {
                     image = ImageIO.read(stream);
                 }
-            }
-            else {
+            } else {
                 image = ImageIO.read(Path.of(location).toFile());
             }
             if (image == null || Math.max(image.getWidth(), image.getHeight()) <= 384) {
@@ -410,13 +409,11 @@ public class WeeklyMealPlanView extends JPanel {
                 draw.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                         RenderingHints.VALUE_INTERPOLATION_BILINEAR);
                 draw.drawImage(image, 0, 0, width, height, null);
-            }
-            finally {
+            } finally {
                 draw.dispose();
             }
             return thumbnail;
-        }
-        catch (IOException | IllegalArgumentException exception) {
+        } catch (IOException | IllegalArgumentException exception) {
             return null;
         }
     }
@@ -424,12 +421,14 @@ public class WeeklyMealPlanView extends JPanel {
     private static Color paintPhoto(Graphics2D draw, JComponent component, BufferedImage photo) {
         int width = component.getWidth();
         int height = component.getHeight();
-        double scale = Math.max((double) width / photo.getWidth(), (double) height / photo.getHeight());
+        double scale = Math.max((double) width / photo.getWidth(),
+            (double) height / photo.getHeight());
         int cropWidth = Math.max(1, Math.min(photo.getWidth(), (int) Math.round(width / scale)));
         int cropHeight = Math.max(1, Math.min(photo.getHeight(), (int) Math.round(height / scale)));
         int left = (photo.getWidth() - cropWidth) / 2;
         int top = (photo.getHeight() - cropHeight) / 2;
-        draw.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        draw.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+            RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         draw.drawImage(photo, 0, 0, width, height,
                 left, top, left + cropWidth, top + cropHeight, UiTheme.SURFACE, null);
 
@@ -483,7 +482,8 @@ public class WeeklyMealPlanView extends JPanel {
 
                 if (textHeight <= height || size == 1) {
                     float scale = Math.min(1f, height / textHeight);
-                    draw.translate(horizontalPadding, verticalPadding + (height - textHeight * scale) / 2);
+                    draw.translate(horizontalPadding,
+                        verticalPadding + (height - textHeight * scale) / 2);
                     draw.scale(scale, scale);
                     float baseline = 0;
                     for (TextLayout line : lines) {
@@ -494,8 +494,7 @@ public class WeeklyMealPlanView extends JPanel {
                     return;
                 }
             }
-        }
-        finally {
+        } finally {
             draw.dispose();
         }
     }
@@ -555,7 +554,8 @@ public class WeeklyMealPlanView extends JPanel {
                 @Override
                 public java.awt.Component getListCellRendererComponent(JList<?> list, Object value,
                         int index, boolean selected, boolean focused) {
-                    String name = value instanceof String ? viewModel.getRecipeNames().get((String) value) : "";
+                    String name = value instanceof String
+                        ? viewModel.getRecipeNames().get((String) value) : "";
                     super.getListCellRendererComponent(list, name, index, selected, focused);
                     setBackground(selected ? ACTIVE : Color.WHITE);
                     setForeground(selected ? FOREST : INK);

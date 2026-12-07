@@ -1,12 +1,6 @@
 package view;
 
 import entity.MealPlanEntry;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
-
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -26,6 +20,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 
 /** Renders a printable snapshot of the planner without Swing controls. */
 final class WeeklyMealPlanPdf {
@@ -92,7 +91,7 @@ final class WeeklyMealPlanPdf {
 
         int tableTop = 164;
         int headerHeight = 66;
-        int rowHeight = (HEIGHT - MARGIN - tableTop - headerHeight) / meals.size();
+        final int rowHeight = (HEIGHT - MARGIN - tableTop - headerHeight) / meals.size();
         cell(graphics, "Meal", 0, tableTop, headerHeight, true);
         for (int day = 0; day < 7; day++) {
             cell(graphics, DAY.format(weekStart.plusDays(day)), day + 1,

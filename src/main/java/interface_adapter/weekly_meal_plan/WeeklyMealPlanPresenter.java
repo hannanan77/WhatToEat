@@ -1,13 +1,11 @@
 package interface_adapter.weekly_meal_plan;
 
-import use_case.weekly_meal_plan.WeeklyMealPlanOutputBoundary;
-import use_case.weekly_meal_plan.WeeklyMealPlanOutputData;
-
-import use_case.weekly_meal_plan.RecipeChoice;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import use_case.weekly_meal_plan.RecipeChoice;
+import use_case.weekly_meal_plan.WeeklyMealPlanOutputBoundary;
+import use_case.weekly_meal_plan.WeeklyMealPlanOutputData;
 
 /** Updates the view model with use case results. */
 public class WeeklyMealPlanPresenter
@@ -15,6 +13,7 @@ public class WeeklyMealPlanPresenter
 
     private final WeeklyMealPlanViewModel viewModel;
 
+    /** Creates a presenter that updates the weekly calendar model. */
     public WeeklyMealPlanPresenter(
             WeeklyMealPlanViewModel viewModel) {
         this.viewModel = viewModel;

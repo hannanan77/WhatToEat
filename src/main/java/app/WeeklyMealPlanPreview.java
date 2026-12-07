@@ -7,6 +7,7 @@ import javax.swing.SwingUtilities;
 /** Opens the weekly calendar with the local recipe collection. */
 public class WeeklyMealPlanPreview {
 
+    /** Opens the standalone weekly planner window. */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             JPanel view = WeeklyMealPlanAssembly.createPlanner(null);
@@ -18,4 +19,5 @@ public class WeeklyMealPlanPreview {
             window.setLocationRelativeTo(null);
             window.setVisible(true);
         });
-    }}
+    }
+}

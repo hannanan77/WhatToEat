@@ -6,6 +6,7 @@ public final class RecipeChoice {
     public final String name;
     public final String imageLocation;
 
+    /** Creates a picker entry from a recipe ID, name, and image location. */
     public RecipeChoice(String id, String name, String imageLocation) {
         this.id = id;
         this.name = name;

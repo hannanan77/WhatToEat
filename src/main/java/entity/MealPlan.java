@@ -33,6 +33,7 @@ public class MealPlan {
 
     /**
      * Adds an entry to an unassigned meal.
+     *
      * @throws IllegalArgumentException if the entry is null, outside the week,
      *         or its date and meal type already have an assignment
      */
@@ -55,6 +56,7 @@ public class MealPlan {
 
     /**
      * Replaces the assignment matching the supplied entry's date and meal type.
+     *
      * @throws IllegalArgumentException if the entry is invalid or no assignment exists
      */
     public void replaceEntry(MealPlanEntry entry) {
@@ -68,6 +70,7 @@ public class MealPlan {
 
     /**
      * Returns the matching entry, or null if the meal is unassigned.
+     *
      * @throws IllegalArgumentException if the date is outside the week or the
      *         meal type is not Breakfast, Lunch, or Dinner (after trimming)
      */

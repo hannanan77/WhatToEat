@@ -1,7 +1,6 @@
 package interface_adapter.weekly_meal_plan;
 
 import entity.MealPlanEntry;
-
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
@@ -38,6 +37,7 @@ public class WeeklyMealPlanViewModel {
         return recipeImages;
     }
 
+    /** Returns whether the selected week failed to load. */
     public boolean hasLoadFailed() {
         return loadFailed;
     }
@@ -55,6 +55,7 @@ public class WeeklyMealPlanViewModel {
         return assignments;
     }
 
+    /** Publishes the successful result and refreshes the calendar state. */
     public void showSuccess(List<String> updatedEntries, List<MealPlanEntry> updatedAssignments,
                             String successMessage) {
         entries = new ArrayList<>(updatedEntries);
@@ -64,11 +65,13 @@ public class WeeklyMealPlanViewModel {
         support.firePropertyChange("state", null, null);
     }
 
+    /** Publishes an error message to the view. */
     public void showError(String errorMessage) {
         message = errorMessage;
         support.firePropertyChange("state", null, null);
     }
 
+    /** Registers a listener for calendar state changes. */
     public void addPropertyChangeListener(
             PropertyChangeListener listener) {
         support.addPropertyChangeListener(listener);

@@ -1,10 +1,5 @@
 package data_access;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-import use_case.weekly_meal_plan.RecipeChoice;
-import use_case.weekly_meal_plan.RecipeChoiceReader;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -12,11 +7,16 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.json.JSONException;
+import org.json.JSONObject;
+import use_case.weekly_meal_plan.RecipeChoice;
+import use_case.weekly_meal_plan.RecipeChoiceReader;
 
 /** Reads only the planner's fields so unrelated recipe details cannot break its picker. */
 public final class SavedRecipeChoices implements RecipeChoiceReader {
     private final Path collectionFile;
 
+    /** Reads planner choices from the specified recipe collection file. */
     public SavedRecipeChoices(Path collectionFile) {
         this.collectionFile = collectionFile;
     }
