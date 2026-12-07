@@ -1,32 +1,70 @@
 package view;
 
-import view.components.ThemeButton;
-import view.components.ThemeCard;
-import view.components.ThemeParagraph;
-import view.components.UiComponents;
-import view.components.RoundedBorder;
-
 import interface_adapter.add_recipe.AddRecipeController;
 import interface_adapter.add_recipe.AddRecipeViewModel;
-
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.ImageReadParam;
-import javax.imageio.stream.ImageInputStream;
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
-import java.awt.image.BufferedImage;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.LayoutManager;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.swing.AbstractButton;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JFileChooser;
+import javax.swing.JFormattedTextField;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.Scrollable;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.Timer;
+import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import view.components.RoundedBorder;
+import view.components.ThemeButton;
+import view.components.ThemeCard;
+import view.components.ThemeParagraph;
+import view.components.UiComponents;
 
 /** Add Recipe form. All presentation values come from the shared UiTheme. */
 public class AddRecipeView extends JPanel {
@@ -41,7 +79,8 @@ public class AddRecipeView extends JPanel {
     private final JSpinner quantitySpinner = new JSpinner(
             new SpinnerNumberModel(1.0, Double.MIN_VALUE, null, 0.25));
     private final JComboBox<String> unitComboBox = new JComboBox<>(
-            new String[]{"g", "kg", "mg", "ml", "L", "tsp", "tbsp", "cup", "piece", "slice", "clove", "can", "bunch", "pinch"});
+            new String[] {"g", "kg", "mg", "ml", "L", "tsp", "tbsp", "cup", "piece",
+                "slice", "clove", "can", "bunch", "pinch"});
     private final JCheckBox unknownQuantityCheckBox = new ThemeCheckBox("Quantity unknown");
     private static final String SAVE_RECIPE_LABEL = "Save Recipe to My Collection";
 
@@ -49,7 +88,7 @@ public class AddRecipeView extends JPanel {
     private final JTextArea statusLabel = new JTextArea("Fill in your recipe details.");
     private final ImagePreview imagePreview = new ImagePreview();
     private final DefaultTableModel ingredientTableModel = new DefaultTableModel(
-            new Object[]{"Ingredient", "Quantity", "Unit"}, 0) {
+            new Object[] {"Ingredient", "Quantity", "Unit"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -63,12 +102,21 @@ public class AddRecipeView extends JPanel {
     private JScrollPane instructionsScroll;
     private final java.util.Map<JComponent, javax.swing.border.Border> invalidBorders =
             new java.util.LinkedHashMap<>();
-    private final java.util.Map<Component, Boolean> enabledBeforeSave = new java.util.IdentityHashMap<>();
+    private final java.util.Map<Component, Boolean> enabledBeforeSave =
+            new java.util.IdentityHashMap<>();
 
+    /**
+     * Creates the Add Recipe form with its own view model.
+     */
     public AddRecipeView() {
         this(new AddRecipeViewModel());
     }
 
+    /**
+     * Creates the Add Recipe form and listens for results from the view model.
+     *
+     * @param viewModel the view model that reports save results
+     */
     public AddRecipeView(AddRecipeViewModel viewModel) {
         super(new BorderLayout(0, UiTheme.SPACE_XL));
         setBackground(UiTheme.BACKGROUND);
@@ -134,8 +182,7 @@ public class AddRecipeView extends JPanel {
                 statusLabel.setForeground(successful ? UiTheme.SECONDARY : UiTheme.ERROR);
                 if (successful) {
                     clearForm();
-                }
-                else {
+                } else {
                     // The output boundary supplies a general message, not a field identifier.
                     // Local validation marks known fields; storage failures use this dialog.
                     showErrorDialog("Recipe not saved", message);
@@ -143,13 +190,17 @@ public class AddRecipeView extends JPanel {
             };
             if (SwingUtilities.isEventDispatchThread()) {
                 update.run();
-            }
-            else {
+            } else {
                 SwingUtilities.invokeLater(update);
             }
         });
     }
 
+    /**
+     * Connects the form to the controller used to save recipes.
+     *
+     * @param controller the Add Recipe controller
+     */
     public void setController(AddRecipeController controller) {
         this.controller = controller;
         saveButton.setEnabled(controller != null && !imageLoading && !saving);
@@ -179,7 +230,7 @@ public class AddRecipeView extends JPanel {
         buttons.add(remove);
         fields.add(buttons);
 
-        JPanel content = panel(new GridBagLayout());
+        final JPanel content = panel(new GridBagLayout());
         GridBagConstraints left = new GridBagConstraints();
         left.gridx = 0;
         left.gridy = 0;
@@ -235,13 +286,14 @@ public class AddRecipeView extends JPanel {
         ingredientTable.getTableHeader().setFont(UiTheme.LABEL_FONT);
         ingredientTable.getTableHeader().setBackground(UiTheme.MINT);
         ingredientTable.getTableHeader().setForeground(UiTheme.SECONDARY);
-        ingredientTable.getTableHeader().setPreferredSize(new Dimension(100, Math.max(UiTheme.TABLE_HEADER_MIN_HEIGHT,
+        ingredientTable.getTableHeader().setPreferredSize(new Dimension(100,
+                Math.max(UiTheme.TABLE_HEADER_MIN_HEIGHT,
                 ingredientTable.getTableHeader().getFontMetrics(UiTheme.LABEL_FONT).getHeight()
                         + UiTheme.SPACE_LG)));
         ingredientTable.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
-                                                           boolean selected, boolean focus, int row, int column) {
+                    boolean selected, boolean focus, int row, int column) {
                 int modelRow = table.convertRowIndexToModel(row);
                 int modelColumn = table.convertColumnIndexToModel(column);
                 Object display = modelColumn == 2
@@ -305,7 +357,7 @@ public class AddRecipeView extends JPanel {
             showErrorDialog("Image not selected", "Please choose a readable JPG or PNG file.");
             return;
         }
-        int request = ++imageRequest;
+        final int request = ++imageRequest;
         imageLoading = true;
         saveButton.setEnabled(false);
         statusLabel.setText("Loading image preview...");
@@ -330,8 +382,7 @@ public class AddRecipeView extends JPanel {
                     imageUrlField.setCaretPosition(0);
                     imageUrlField.setToolTipText(file.getAbsolutePath());
                     statusLabel.setText("Image selected: " + file.getName());
-                }
-                catch (Exception exception) {
+                } catch (Exception exception) {
                     showErrorDialog("Image not selected",
                             "Cannot read this image. Please choose another JPG or PNG.");
                 }
@@ -361,8 +412,7 @@ public class AddRecipeView extends JPanel {
                     throw new IOException("Cannot decode image.");
                 }
                 return image;
-            }
-            finally {
+            } finally {
                 reader.dispose();
             }
         }
@@ -376,6 +426,7 @@ public class AddRecipeView extends JPanel {
         imagePreview.setImage(null);
         saveButton.setEnabled(controller != null && !imageLoading && !saving);
     }
+
     private void addIngredient() {
         clearError(ingredientNameField);
         clearError(quantitySpinner);
@@ -397,25 +448,28 @@ public class AddRecipeView extends JPanel {
                 if (!Double.isFinite(quantity) || quantity <= 0) {
                     throw new java.text.ParseException("Invalid quantity", 0);
                 }
-            }
-            catch (java.text.ParseException exception) {
+            } catch (java.text.ParseException exception) {
                 markError(quantitySpinner, "Enter a number greater than 0, e.g. 1 or 0.5.");
                 errors.add("Quantity: enter a number greater than 0, e.g. 1 or 0.5.");
-                if (first == null) { first = quantitySpinner; }
+                if (first == null) {
+                    first = quantitySpinner;
+                }
             }
             Object value = unitComboBox.getEditor().getItem();
             unit = value == null ? "" : value.toString().trim();
             if (unit.isEmpty()) {
                 markError(unitComboBox, "Choose or type a unit, e.g. piece or 个.");
                 errors.add("Choose or type a unit, e.g. piece or 个.");
-                if (first == null) { first = unitComboBox; }
+                if (first == null) {
+                    first = unitComboBox;
+                }
             }
         }
         if (!errors.isEmpty()) {
             showValidationErrors(first, errors);
             return;
         }
-        ingredientTableModel.addRow(new Object[]{name, quantity, unit});
+        ingredientTableModel.addRow(new Object[] {name, quantity, unit});
         statusLabel.setForeground(UiTheme.SECONDARY);
         statusLabel.setText("Ingredient added to the form.");
         ingredientNameField.setText("");
@@ -466,7 +520,9 @@ public class AddRecipeView extends JPanel {
      * Reads the form and passes its values to the controller.
      */
     private void submitRecipe() {
-        if (saving) { return; }
+        if (saving) {
+            return;
+        }
         if (imageLoading) {
             showErrorDialog("Please wait", "Please wait for the image preview to finish loading.");
             return;
@@ -485,21 +541,26 @@ public class AddRecipeView extends JPanel {
         }
         try {
             servingsSpinner.commitEdit();
-        }
-        catch (java.text.ParseException exception) {
+        } catch (java.text.ParseException exception) {
             markError(servingsSpinner, "Servings must be a whole number of at least 1.");
             errors.add("Servings must be a whole number of at least 1.");
-            if (first == null) { first = servingsSpinner; }
+            if (first == null) {
+                first = servingsSpinner;
+            }
         }
         if (!ingredientNameField.getText().trim().isEmpty()) {
             markError(ingredientNameField, "Click Add Ingredient to include this ingredient.");
             errors.add("Click Add Ingredient, or clear the unfinished ingredient name.");
-            if (first == null) { first = ingredientNameField; }
+            if (first == null) {
+                first = ingredientNameField;
+            }
         }
         if (ingredientTableModel.getRowCount() == 0) {
             markError(ingredientsScroll, "Add at least one ingredient.");
             errors.add("Add at least one ingredient.");
-            if (first == null) { first = ingredientNameField; }
+            if (first == null) {
+                first = ingredientNameField;
+            }
         }
         if (instructionsEditor.getSteps().stream().allMatch(String::isBlank)) {
             markError(instructionsScroll, "Enter at least one cooking step.");
@@ -512,12 +573,16 @@ public class AddRecipeView extends JPanel {
         if (!imageLocation.isEmpty()) {
             try {
                 File file = new File(java.net.URI.create(imageLocation));
-                if (!file.isFile() || !file.canRead()) { throw new IllegalArgumentException(); }
-            }
-            catch (IllegalArgumentException exception) {
-                markError(imageUrlField, "The selected picture is missing. Choose it again or remove it.");
+                if (!file.isFile() || !file.canRead()) {
+                    throw new IllegalArgumentException();
+                }
+            } catch (IllegalArgumentException exception) {
+                markError(imageUrlField,
+                        "The selected picture is missing. Choose it again or remove it.");
                 errors.add("The selected picture is missing. Choose it again or remove it.");
-                if (first == null) { first = imageUrlField; }
+                if (first == null) {
+                    first = imageUrlField;
+                }
             }
         }
         if (!errors.isEmpty()) {
@@ -532,13 +597,13 @@ public class AddRecipeView extends JPanel {
                     (String) ingredientTableModel.getValueAt(row, 2)));
         }
         // Snapshot every Swing value on the EDT before running file I/O in the worker.
-        String name = nameField.getText();
-        String instructions = instructionsEditor.getSteps().stream()
+        final String name = nameField.getText();
+        final String instructions = instructionsEditor.getSteps().stream()
             .map(step -> step.replaceAll("\\R", " ").trim())
             .filter(step -> !step.isEmpty())
             .collect(java.util.stream.Collectors.joining("\n"));
-        Integer servings = ((Number) servingsSpinner.getValue()).intValue();
-        AddRecipeController activeController = controller;
+        final Integer servings = ((Number) servingsSpinner.getValue()).intValue();
+        final AddRecipeController activeController = controller;
         setSaving(true);
         statusLabel.setForeground(UiTheme.SECONDARY);
         statusLabel.setText("Saving recipe...");
@@ -548,15 +613,16 @@ public class AddRecipeView extends JPanel {
                 activeController.execute(name, ingredients, instructions, imageLocation, servings);
                 return null;
             }
+
             @Override
             protected void done() {
                 setSaving(false);
                 try {
                     get();
-                }
-                catch (Exception exception) {
+                } catch (Exception exception) {
                     showErrorDialog("Recipe not saved",
-                            "The save operation did not finish normally. Check My Collection before retrying.");
+                            "The save operation did not finish normally. "
+                                    + "Check My Collection before retrying.");
                 }
             }
         }.execute();
@@ -603,12 +669,14 @@ public class AddRecipeView extends JPanel {
             public Insets getBorderInsets(Component c) {
                 return original == null ? new Insets(0, 0, 0, 0) : original.getBorderInsets(c);
             }
+
             @Override
             public Insets getBorderInsets(Component c, Insets insets) {
                 Insets current = getBorderInsets(c);
                 insets.set(current.top, current.left, current.bottom, current.right);
                 return insets;
             }
+
             @Override
             public void paintBorder(Component c, Graphics graphics, int x, int y, int w, int h) {
                 Graphics2D g = smooth(graphics);
@@ -642,12 +710,13 @@ public class AddRecipeView extends JPanel {
         if (first != null) {
             first.scrollRectToVisible(new Rectangle(0, 0, first.getWidth(), first.getHeight()));
             if (first instanceof JSpinner) {
-                ((JSpinner.DefaultEditor) ((JSpinner) first).getEditor()).getTextField().requestFocusInWindow();
-            }
-            else if (first instanceof JComboBox) {
+                ((JSpinner.DefaultEditor) ((JSpinner) first).getEditor()).getTextField()
+                        .requestFocusInWindow();
+            } else if (first instanceof JComboBox) {
                 ((JComboBox<?>) first).getEditor().getEditorComponent().requestFocusInWindow();
+            } else {
+                first.requestFocusInWindow();
             }
-            else { first.requestFocusInWindow(); }
         }
     }
 
@@ -669,17 +738,27 @@ public class AddRecipeView extends JPanel {
         clearWhenEdited(imageUrlField, imageUrlField);
         instructionsEditor.setChangeListener(
             () -> clearError(instructionsScroll));
-        clearWhenEdited(((JSpinner.DefaultEditor) servingsSpinner.getEditor()).getTextField(), servingsSpinner);
-        clearWhenEdited(((JSpinner.DefaultEditor) quantitySpinner.getEditor()).getTextField(), quantitySpinner);
+        clearWhenEdited(((JSpinner.DefaultEditor) servingsSpinner.getEditor()).getTextField(),
+                servingsSpinner);
+        clearWhenEdited(((JSpinner.DefaultEditor) quantitySpinner.getEditor()).getTextField(),
+                quantitySpinner);
         clearWhenEdited((JTextField) unitComboBox.getEditor().getEditorComponent(), unitComboBox);
         ingredientTableModel.addTableModelListener(event -> clearError(ingredientsScroll));
     }
 
     private void clearWhenEdited(javax.swing.text.JTextComponent input, JComponent target) {
         input.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { clearError(target); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { clearError(target); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { clearError(target); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                clearError(target);
+            }
+
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                clearError(target);
+            }
+
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                clearError(target);
+            }
         });
     }
 
@@ -688,8 +767,7 @@ public class AddRecipeView extends JPanel {
         if (value) {
             rememberAndDisableInputs(this);
             saveButton.setText("Saving...");
-        }
-        else {
+        } else {
             for (java.util.Map.Entry<Component, Boolean> entry
                 : enabledBeforeSave.entrySet()) {
                 entry.getKey().setEnabled(entry.getValue());
@@ -706,12 +784,17 @@ public class AddRecipeView extends JPanel {
     private void rememberAndDisableInputs(Container parent) {
         for (Component child : parent.getComponents()) {
             if (child instanceof AbstractButton || child instanceof javax.swing.text.JTextComponent
-                    || child instanceof JComboBox || child instanceof JSpinner || child instanceof JTable) {
+                    || child instanceof JComboBox || child instanceof JSpinner
+                    || child instanceof JTable) {
                 enabledBeforeSave.put(child, child.isEnabled());
             }
             // Capture descendants before composite controls propagate their disabled state.
-            if (child instanceof Container) { rememberAndDisableInputs((Container) child); }
-            if (enabledBeforeSave.containsKey(child)) { child.setEnabled(false); }
+            if (child instanceof Container) {
+                rememberAndDisableInputs((Container) child);
+            }
+            if (enabledBeforeSave.containsKey(child)) {
+                child.setEnabled(false);
+            }
         }
     }
 
@@ -750,7 +833,7 @@ public class AddRecipeView extends JPanel {
     }
 
     private static JPanel labelled(String title, JComponent input) {
-        JPanel row = panel(new BorderLayout(0, UiTheme.SPACE_SM));
+        final JPanel row = panel(new BorderLayout(0, UiTheme.SPACE_SM));
         JLabel label = new JLabel(title);
         label.setFont(UiTheme.LABEL_FONT);
         label.setForeground(UiTheme.TEXT_PRIMARY);
@@ -772,6 +855,7 @@ public class AddRecipeView extends JPanel {
             {
                 setOpaque(false);
             }
+
             @Override
             protected void addImpl(Component component, Object constraints, int index) {
                 GridBagConstraints position = new GridBagConstraints();
@@ -806,18 +890,22 @@ public class AddRecipeView extends JPanel {
         public Dimension getPreferredScrollableViewportSize() {
             return new Dimension(800, 600);
         }
+
         @Override
         public boolean getScrollableTracksViewportWidth() {
             return true;
         }
+
         @Override
         public boolean getScrollableTracksViewportHeight() {
             return false;
         }
+
         @Override
         public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
             return UiTheme.SCROLL_INCREMENT;
         }
+
         @Override
         public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
             return Math.max(UiTheme.SCROLL_INCREMENT, visible.height - UiTheme.SCROLL_INCREMENT);
@@ -828,15 +916,18 @@ public class AddRecipeView extends JPanel {
     private static class ImagePreview extends JPanel {
         private BufferedImage image;
         private BufferedImage scaled;
+
         ImagePreview() {
             setOpaque(false);
             setToolTipText("Preview of the selected recipe image");
         }
+
         void setImage(BufferedImage image) {
             this.image = image;
             this.scaled = null;
             repaint();
         }
+
         @Override
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
@@ -851,8 +942,10 @@ public class AddRecipeView extends JPanel {
                         Math.max(1, height - 24) / (double) image.getHeight());
                 int scaledWidth = Math.max(1, (int) Math.round(image.getWidth() * ratio));
                 int scaledHeight = Math.max(1, (int) Math.round(image.getHeight() * ratio));
-                if (scaled == null || scaled.getWidth() != scaledWidth || scaled.getHeight() != scaledHeight) {
-                    scaled = new BufferedImage(scaledWidth, scaledHeight, BufferedImage.TYPE_INT_ARGB);
+                if (scaled == null || scaled.getWidth() != scaledWidth
+                        || scaled.getHeight() != scaledHeight) {
+                    scaled = new BufferedImage(scaledWidth, scaledHeight,
+                            BufferedImage.TYPE_INT_ARGB);
                     Graphics2D resize = scaled.createGraphics();
                     resize.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                             RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -861,16 +954,17 @@ public class AddRecipeView extends JPanel {
                 }
                 g.clip(new java.awt.geom.RoundRectangle2D.Double(0, 0, width, height, arc, arc));
                 g.drawImage(scaled, (width - scaledWidth) / 2, (height - scaledHeight) / 2, null);
-            }
-            else {
+            } else {
                 g.setColor(UiTheme.SECONDARY);
                 g.setFont(UiTheme.SECTION_HEADING_FONT);
                 String title = "Image preview";
-                g.drawString(title, (width - g.getFontMetrics().stringWidth(title)) / 2, height / 2);
+                g.drawString(title,
+                        (width - g.getFontMetrics().stringWidth(title)) / 2, height / 2);
                 g.setFont(UiTheme.BODY_FONT);
                 g.setColor(UiTheme.TEXT_SECONDARY);
                 String hint = "Choose a JPG or PNG";
-                g.drawString(hint, (width - g.getFontMetrics().stringWidth(hint)) / 2, height / 2 + 25);
+                g.drawString(hint,
+                        (width - g.getFontMetrics().stringWidth(hint)) / 2, height / 2 + 25);
             }
             g.setColor(UiTheme.BORDER);
             g.drawRoundRect(0, 0, width, height, arc, arc);
@@ -881,25 +975,29 @@ public class AddRecipeView extends JPanel {
     // Page-local helpers: no changes to shared UiTheme or components are required.
     /** Opt-in typed numbers. Commit the editor before reading spinner.getValue(). */
     private static void enableTypedSpinner(JSpinner spinner, boolean integer) {
-        JFormattedTextField field = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
-        java.text.DecimalFormat format = new java.text.DecimalFormat(integer ? "0" : "0.############");
+        final JFormattedTextField field =
+                ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
+        java.text.DecimalFormat format =
+                new java.text.DecimalFormat(integer ? "0" : "0.############");
         format.setGroupingUsed(false);
-        format.setDecimalFormatSymbols(java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT));
+        format.setDecimalFormatSymbols(
+                java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT));
         javax.swing.text.NumberFormatter formatter = new javax.swing.text.NumberFormatter(format) {
             @Override
             public Object stringToValue(String text) throws java.text.ParseException {
                 try {
                     String cleaned = text.trim();
                     // Reject partial parses, grouping separators, NaN, and fractional servings.
-                    if (!cleaned.matches(integer ? "[+]?[0-9]+" : "[+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")) {
+                    if (!cleaned.matches(integer
+                            ? "[+]?[0-9]+"
+                            : "[+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")) {
                         throw new IllegalArgumentException();
                     }
                     java.math.BigDecimal value = new java.math.BigDecimal(cleaned);
                     Number number;
                     if (integer) {
                         number = Integer.valueOf(value.intValueExact());
-                    }
-                    else {
+                    } else {
                         double decimal = value.doubleValue();
                         if (!Double.isFinite(decimal) || decimal <= 0) {
                             throw new IllegalArgumentException();
@@ -914,8 +1012,7 @@ public class AddRecipeView extends JPanel {
                         throw new IllegalArgumentException();
                     }
                     return number;
-                }
-                catch (RuntimeException exception) {
+                } catch (RuntimeException exception) {
                     throw new java.text.ParseException("Enter a valid positive number.", 0);
                 }
             }
@@ -945,11 +1042,15 @@ public class AddRecipeView extends JPanel {
         field.setToolTipText("Choose a unit or type your own, e.g. piece or 个");
         combo.setPreferredSize(new Dimension(160, UiTheme.CONTROL_MIN_HEIGHT));
         field.addFocusListener(new java.awt.event.FocusAdapter() {
-            public void focusGained(java.awt.event.FocusEvent e) { combo.repaint(); }
-            public void focusLost(java.awt.event.FocusEvent e) { combo.repaint(); }
+            public void focusGained(java.awt.event.FocusEvent e) {
+                combo.repaint();
+            }
+
+            public void focusLost(java.awt.event.FocusEvent e) {
+                combo.repaint();
+            }
         });
     }
-
 
     private static final class ThemeCheckBox extends JCheckBox {
         public ThemeCheckBox(String text) {
@@ -973,8 +1074,14 @@ public class AddRecipeView extends JPanel {
         }
 
         private static class CheckIcon implements Icon {
-            public int getIconWidth() { return 24; }
-            public int getIconHeight() { return 24; }
+            public int getIconWidth() {
+                return 24;
+            }
+
+            public int getIconHeight() {
+                return 24;
+            }
+
             public void paintIcon(Component component, Graphics graphics, int x, int y) {
                 AbstractButton button = (AbstractButton) component;
                 Graphics2D g = UiComponents.smooth(graphics);
@@ -1062,8 +1169,9 @@ public class AddRecipeView extends JPanel {
                 JScrollPane parent = (JScrollPane) SwingUtilities.getAncestorOfClass(
                         JScrollPane.class, pane.getParent());
                 if (parent != null) {
-                    MouseWheelEvent forwarded = new MouseWheelEvent(parent, event.getID(), event.getWhen(),
-                            event.getModifiersEx(), 0, 0, event.getXOnScreen(), event.getYOnScreen(),
+                    MouseWheelEvent forwarded = new MouseWheelEvent(parent, event.getID(),
+                            event.getWhen(), event.getModifiersEx(), 0, 0,
+                            event.getXOnScreen(), event.getYOnScreen(),
                             event.getClickCount(), event.isPopupTrigger(), event.getScrollType(),
                             event.getScrollAmount(), event.getWheelRotation(), rotation);
                     parent.dispatchEvent(forwarded);
@@ -1084,7 +1192,8 @@ public class AddRecipeView extends JPanel {
                 stop();
                 return;
             }
-            target = Math.max(pane.getVerticalScrollBar().getMinimum(), Math.min(maximum(), target));
+            target = Math.max(pane.getVerticalScrollBar().getMinimum(),
+                    Math.min(maximum(), target));
             position += (target - position) * 0.35;
             boolean finished = Math.abs(target - position) < 0.8;
             if (finished) {
@@ -1093,8 +1202,7 @@ public class AddRecipeView extends JPanel {
             adjusting = true;
             try {
                 pane.getVerticalScrollBar().setValue((int) Math.round(position));
-            }
-            finally {
+            } finally {
                 adjusting = false;
             }
             if (finished) {

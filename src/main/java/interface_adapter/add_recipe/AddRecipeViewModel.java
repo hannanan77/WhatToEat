@@ -22,6 +22,12 @@ public class AddRecipeViewModel {
         return successful;
     }
 
+    /**
+     * Stores a result and notifies listeners.
+     *
+     * @param message the message to display
+     * @param successful whether the recipe was saved
+     */
     public void showResult(String message, boolean successful) {
         this.message = message;
         this.successful = successful;
@@ -30,11 +36,21 @@ public class AddRecipeViewModel {
         support.firePropertyChange("result", null, message);
     }
 
+    /**
+     * Registers a listener for result changes.
+     *
+     * @param listener the listener to add
+     */
     public void addPropertyChangeListener(
             PropertyChangeListener listener) {
         support.addPropertyChangeListener(listener);
     }
 
+    /**
+     * Removes a listener for result changes.
+     *
+     * @param listener the listener to remove
+     */
     public void removePropertyChangeListener(
             PropertyChangeListener listener) {
         support.removePropertyChangeListener(listener);

@@ -11,6 +11,12 @@ public final class AddInstructionCommand implements InstructionCommand {
   private final int index;
   private boolean executed;
 
+  /**
+   * Creates a command that inserts an empty step.
+   *
+   * @param draft the draft to modify
+   * @param index the zero-based index for the new step
+   */
   public AddInstructionCommand(InstructionDraft draft, int index) {
     this.draft = Objects.requireNonNull(draft);
     this.index = index;

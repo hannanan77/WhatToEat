@@ -4,15 +4,11 @@ import interface_adapter.add_recipe.instructions.AddInstructionCommand;
 import interface_adapter.add_recipe.instructions.DeleteInstructionCommand;
 import interface_adapter.add_recipe.instructions.InstructionDraft;
 import interface_adapter.add_recipe.instructions.InstructionHistory;
-import view.components.ThemeButton;
-import view.components.RoundedBorder;
-
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -21,6 +17,8 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import view.components.RoundedBorder;
+import view.components.ThemeButton;
 
 /**
  * Displays an instruction draft and invokes commands for structural edits.
@@ -36,9 +34,12 @@ public final class InstructionEditorPanel extends JPanel {
   private final List<JButton> addButtons = new ArrayList<>();
   private final List<JButton> deleteButtons = new ArrayList<>();
 
-  private Runnable changeListener = () -> { };
+  private Runnable changeListener = () -> {};
   private boolean editingEnabled = true;
 
+  /**
+   * Creates an editor containing one empty step.
+   */
   public InstructionEditorPanel() {
     super(new BorderLayout(0, UiTheme.SPACE_MD));
     setOpaque(false);
