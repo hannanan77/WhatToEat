@@ -3,7 +3,6 @@ package app;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
-
 import view.recipe_library.RecipesPanel;
 
 /**
@@ -12,6 +11,11 @@ import view.recipe_library.RecipesPanel;
  */
 public class RecipesPanelPreview {
 
+    /**
+     * Opens the empty recipe-panel preview.
+     *
+     * @param args unused command-line arguments
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(RecipesPanelPreview::showPreview);
     }

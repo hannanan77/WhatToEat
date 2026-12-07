@@ -5,6 +5,11 @@ package use_case.recipe_library;
  */
 public class DuplicateRecipeException extends Exception {
 
+    /**
+     * Reports that the recipe is already in the collection.
+     *
+     * @param message explanation for the caller
+     */
     public DuplicateRecipeException(String message) {
         super(message);
     }

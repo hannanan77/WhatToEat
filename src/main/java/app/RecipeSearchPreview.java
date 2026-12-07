@@ -1,12 +1,11 @@
 package app;
 
-import javax.swing.JFrame;
-import javax.swing.SwingUtilities;
-import javax.swing.WindowConstants;
-
 import data_access.FileRecipeLibraryDataAccess;
 import data_access.recipe_library.LocalRecipeImageCache;
 import data_access.recipe_library.TheMealDbGateway;
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 import use_case.recipe_library.OnlineRecipeGateway;
 import use_case.recipe_library.RecipeImageCache;
 import use_case.recipe_library.RecipeLibraryDataAccessInterface;
@@ -17,6 +16,11 @@ import use_case.recipe_library.RecipeLibraryDataAccessInterface;
  */
 public class RecipeSearchPreview {
 
+    /**
+     * Opens the search and import preview.
+     *
+     * @param args unused command-line arguments
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(RecipeSearchPreview::show);
     }
@@ -24,7 +28,8 @@ public class RecipeSearchPreview {
     private static void show() {
         RecipeLibraryDataAccessInterface library =
                 new FileRecipeLibraryDataAccess(FileRecipeLibraryDataAccess.defaultFile());
-        RecipeImageCache images = new LocalRecipeImageCache(LocalRecipeImageCache.defaultDirectory());
+        RecipeImageCache images = new LocalRecipeImageCache(
+                LocalRecipeImageCache.defaultDirectory());
         OnlineRecipeGateway gateway = new TheMealDbGateway();
         RecipeLibraryAssembly recipeLibrary =
                 new RecipeLibraryAssembly(library, images, gateway);

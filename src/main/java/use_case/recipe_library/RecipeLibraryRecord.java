@@ -13,6 +13,15 @@ public final class RecipeLibraryRecord {
     private final String sourceName;
     private final String attribution;
 
+    /**
+     * Stores a saved recipe and the source details kept beside it.
+     *
+     * @param recipe saved recipe
+     * @param category recipe category, which may be blank
+     * @param sourceId catalogue id, or blank for a user-written recipe
+     * @param sourceName catalogue name, or blank for a user-written recipe
+     * @param attribution credit text, or blank when none is stored
+     */
     public RecipeLibraryRecord(Recipe recipe,
                                String category,
                                String sourceId,

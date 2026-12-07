@@ -1,17 +1,24 @@
 package interface_adapter.recipe_library;
 
 import java.util.function.Consumer;
-
 import javax.swing.SwingUtilities;
-
 import use_case.recipe_library.DeleteRecipeOutputBoundary;
 import use_case.recipe_library.DeleteRecipeOutputData;
 
+/**
+ * Presents the result of deleting a saved recipe.
+ */
 public class DeleteRecipePresenter implements DeleteRecipeOutputBoundary {
 
     private final RecipeBrowserViewModel viewModel;
     private final Consumer<Runnable> refreshCollection;
 
+    /**
+     * Creates a presenter that reloads the collection after a deletion.
+     *
+     * @param viewModel state restored when deletion fails
+     * @param refreshCollection reloads the collection on the Swing thread
+     */
     public DeleteRecipePresenter(RecipeBrowserViewModel viewModel,
                                  Consumer<Runnable> refreshCollection) {
         this.viewModel = viewModel;
@@ -20,7 +27,7 @@ public class DeleteRecipePresenter implements DeleteRecipeOutputBoundary {
 
     @Override
     public void prepareSuccessView(DeleteRecipeOutputData outputData) {
-        runOnSwingThread(() -> refreshCollection.accept(() -> { }));
+        runOnSwingThread(() -> refreshCollection.accept(() -> {}));
     }
 
     @Override
@@ -38,8 +45,7 @@ public class DeleteRecipePresenter implements DeleteRecipeOutputBoundary {
     private void runOnSwingThread(Runnable update) {
         if (SwingUtilities.isEventDispatchThread()) {
             update.run();
-        }
-        else {
+        } else {
             SwingUtilities.invokeLater(update);
         }
     }

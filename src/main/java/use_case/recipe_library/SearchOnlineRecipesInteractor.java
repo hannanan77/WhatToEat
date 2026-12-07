@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-
 /**
  * Searches TheMealDB and reports whether each result is already imported.
  * It does not save anything.
@@ -15,6 +14,13 @@ public class SearchOnlineRecipesInteractor implements SearchOnlineRecipesInputBo
     private final RecipeLibraryDataAccessInterface library;
     private final SearchOnlineRecipesOutputBoundary presenter;
 
+    /**
+     * Creates an interactor that searches the online catalogue.
+     *
+     * @param gateway online recipe catalogue
+     * @param library saved recipe storage
+     * @param presenter search presentation boundary
+     */
     public SearchOnlineRecipesInteractor(OnlineRecipeGateway gateway,
                                          RecipeLibraryDataAccessInterface library,
                                          SearchOnlineRecipesOutputBoundary presenter) {
@@ -40,12 +46,17 @@ public class SearchOnlineRecipesInteractor implements SearchOnlineRecipesInputBo
                 matches.add(new OnlineRecipeMatch(recipe, imported));
             }
             presenter.prepareSuccessView(new SearchOnlineRecipesOutputData(trimmed, matches));
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             presenter.prepareFailView(failureMessage(exception));
         }
     }
 
+    /**
+     * Explains why a catalogue request failed.
+     *
+     * @param exception failure from the catalogue
+     * @return message for the user
+     */
     public static String failureMessage(IOException exception) {
         String message = exception.getMessage();
         if (message != null && message.contains("could not be read")) {

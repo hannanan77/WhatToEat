@@ -12,6 +12,12 @@ public class DeleteRecipeInteractor implements DeleteRecipeInputBoundary {
     private final RecipeLibraryDataAccessInterface library;
     private final DeleteRecipeOutputBoundary presenter;
 
+    /**
+     * Creates an interactor that deletes one saved recipe.
+     *
+     * @param library saved recipe storage
+     * @param presenter deletion presentation boundary
+     */
     public DeleteRecipeInteractor(RecipeLibraryDataAccessInterface library,
                                   DeleteRecipeOutputBoundary presenter) {
         this.library = library;
@@ -29,8 +35,7 @@ public class DeleteRecipeInteractor implements DeleteRecipeInputBoundary {
         try {
             library.delete(recipeId.trim());
             presenter.prepareSuccessView(new DeleteRecipeOutputData(recipeId.trim()));
-        }
-        catch (IOException exception) {
+        } catch (IOException exception) {
             presenter.prepareFailView(FAILURE);
         }
     }

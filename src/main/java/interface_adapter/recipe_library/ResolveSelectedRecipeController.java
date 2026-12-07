@@ -1,10 +1,8 @@
 package interface_adapter.recipe_library;
 
-import java.util.function.Consumer;
-
-import javax.swing.SwingWorker;
-
 import entity.Recipe;
+import java.util.function.Consumer;
+import javax.swing.SwingWorker;
 import use_case.recipe_library.ResolveSelectedRecipeInteractor;
 import use_case.recipe_library.ResolveSelectedRecipeInteractor.Result;
 
@@ -15,6 +13,11 @@ public class ResolveSelectedRecipeController implements RecipeSelectionResolver 
 
     private final ResolveSelectedRecipeInteractor interactor;
 
+    /**
+     * Creates a controller that resolves a selection away from the Swing thread.
+     *
+     * @param interactor selection use case
+     */
     public ResolveSelectedRecipeController(ResolveSelectedRecipeInteractor interactor) {
         this.interactor = interactor;
     }
@@ -39,12 +42,10 @@ public class ResolveSelectedRecipeController implements RecipeSelectionResolver 
                         return;
                     }
                     onFailure.accept(result.getError());
-                }
-                catch (InterruptedException exception) {
+                } catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
                     onFailure.accept("The recipe could not be loaded.");
-                }
-                catch (Exception exception) {
+                } catch (Exception exception) {
                     onFailure.accept("The recipe could not be loaded.");
                 }
             }

@@ -1,5 +1,6 @@
 package view.recipe_library;
 
+import interface_adapter.recipe_library.RecipeDisplayData;
 import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -14,15 +15,12 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
-
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Timer;
-
-import interface_adapter.recipe_library.RecipeDisplayData;
 import view.UiTheme;
 
 /**
@@ -66,22 +64,6 @@ final class RecipeCard extends JPanel {
         installPointer(this, pointer(onSelect));
     }
 
-    /** A card outline with empty bars and no recipe content. */
-    static RecipeCard emptyFrame(String frameId, Runnable onSelect) {
-        RecipeCard card = new RecipeCard(frameId, true);
-        JPanel text = new JPanel();
-        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
-        text.setOpaque(false);
-        text.add(bar(168, 14, UiTheme.TEXT_PRIMARY));
-        text.add(Box.createVerticalStrut(UiTheme.SPACE_MD));
-        text.add(bar(96, 10, UiTheme.TEXT_SECONDARY));
-        text.add(Box.createVerticalStrut(UiTheme.SPACE_SM));
-        text.add(bar(72, 10, UiTheme.SECONDARY));
-        card.add(text, BorderLayout.CENTER);
-        card.installPointer(card, card.pointer(onSelect));
-        return card;
-    }
-
     private RecipeCard(String recipeId, boolean frame) {
         this.recipeId = recipeId;
         this.frame = frame;
@@ -94,6 +76,22 @@ final class RecipeCard extends JPanel {
                 UiTheme.SPACE_LG, UiTheme.CARD_PADDING));
         setAlignmentX(LEFT_ALIGNMENT);
         refreshColors();
+    }
+
+    /** A card outline with empty bars and no recipe content. */
+    static RecipeCard emptyFrame(String frameId, Runnable onSelect) {
+        final RecipeCard card = new RecipeCard(frameId, true);
+        JPanel text = new JPanel();
+        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+        text.setOpaque(false);
+        text.add(bar(168, 14, UiTheme.TEXT_PRIMARY));
+        text.add(Box.createVerticalStrut(UiTheme.SPACE_MD));
+        text.add(bar(96, 10, UiTheme.TEXT_SECONDARY));
+        text.add(Box.createVerticalStrut(UiTheme.SPACE_SM));
+        text.add(bar(72, 10, UiTheme.SECONDARY));
+        card.add(text, BorderLayout.CENTER);
+        card.installPointer(card, card.pointer(onSelect));
+        return card;
     }
 
     private MouseAdapter pointer(Runnable onSelect) {
@@ -205,14 +203,11 @@ final class RecipeCard extends JPanel {
     private void refreshColors() {
         if (selected && hovered) {
             setBackground(EditorialTheme.CARD_SELECTED_HOVER);
-        }
-        else if (selected) {
+        } else if (selected) {
             setBackground(EditorialTheme.CARD_SELECTED);
-        }
-        else if (hovered) {
+        } else if (hovered) {
             setBackground(EditorialTheme.CARD_HOVER);
-        }
-        else {
+        } else {
             setBackground(EditorialTheme.CARD);
         }
         repaint();
