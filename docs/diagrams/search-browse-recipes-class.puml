@@ -1,0 +1,194 @@
+@startuml search-browse-recipes-class
+!pragma layout elk
+title Search and Browse Recipes
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam linetype polyline
+skinparam nodesep 30
+skinparam ranksep 30
+skinparam dpi 130
+
+skinparam package {
+  FontStyle bold
+  BorderColor #666666
+}
+skinparam package<<view>> {
+  BackgroundColor #F4F7FB
+}
+skinparam package<<adapter>> {
+  BackgroundColor #E7F6EA
+}
+skinparam package<<usecase>> {
+  BackgroundColor #FDEBD8
+}
+skinparam package<<data>> {
+  BackgroundColor #E7EEF8
+}
+skinparam package<<entity>> {
+  BackgroundColor #FFF8DC
+}
+
+package "view" <<view>> {
+  class RecipesPanel {
+    +getSearchText(): String
+    +bind(viewModel)
+    +setOnlineSearchAction(action)
+    +setShowCollectionAction(action)
+    +setRecipeResolver(resolver)
+    +setStatusMessage(message)
+    +setRecipes(recipes)
+  }
+}
+
+package "interface_adapter.recipe_library" <<adapter>> {
+  class SearchOnlineRecipesController {
+    +execute(query)
+  }
+  class BrowseSavedRecipesController {
+    +execute()
+  }
+  class ResolveSelectedRecipeController {
+    +resolve(recipeId, externalMealId, onSuccess, onFailure)
+  }
+  class SearchOnlineRecipesPresenter {
+    +startRequest(): int
+    +runRequest(request, action)
+    +prepareSuccessView(outputData)
+    +prepareFailView(errorMessage)
+  }
+  class BrowseSavedRecipesPresenter {
+    +prepareSuccessView(outputData)
+    +prepareFailView(errorMessage)
+  }
+  class RecipeBrowserViewModel {
+    +setStatus(status)
+    +setRecipes(recipes, status)
+    +getStatus(): String
+    +getRecipes()
+  }
+  interface RecipeSelectionResolver {
+    +resolve(recipeId, externalMealId, onSuccess, onFailure)
+  }
+}
+
+package "use_case.recipe_library" <<usecase>> {
+  interface SearchOnlineRecipesInputBoundary {
+    +execute(inputData)
+  }
+  interface SearchOnlineRecipesOutputBoundary {
+    +prepareSuccessView(outputData)
+    +prepareFailView(errorMessage)
+  }
+  interface BrowseSavedRecipesInputBoundary {
+    +execute()
+  }
+  interface BrowseSavedRecipesOutputBoundary {
+    +prepareSuccessView(outputData)
+    +prepareFailView(errorMessage)
+  }
+  class SearchOnlineRecipesInteractor {
+    +execute(inputData)
+  }
+  class BrowseSavedRecipesInteractor {
+    +execute()
+  }
+  class ResolveSelectedRecipeInteractor {
+    +resolve(recipeId, externalMealId): Result
+  }
+  interface RecipeLibraryDataAccessInterface {
+    +findAll()
+    +findById(id)
+    +existsBySourceId(sourceId)
+  }
+  interface OnlineRecipeGateway {
+    +searchByName(name)
+    +findByMealId(mealId)
+  }
+  class OnlineRecipe {
+    +getMealId(): String
+    +toRecipe(imageUrl): Recipe
+  }
+  class RecipeLibraryRecord {
+    +getRecipe(): Recipe
+  }
+}
+
+package "use_case.add_recipe" <<usecase>> {
+  interface AddRecipeDataAccessInterface {
+    +save(recipe)
+  }
+}
+
+package "data_access" <<data>> {
+  class FileRecipeLibraryDataAccess {
+    +findAll()
+    +findById(id)
+    +existsBySourceId(sourceId)
+    +save(recipe)
+  }
+}
+
+package "data_access.recipe_library" <<data>> {
+  class TheMealDbGateway {
+    +searchByName(name)
+    +findByMealId(mealId)
+  }
+}
+
+package "entity" <<entity>> {
+  class Recipe {
+    +getName(): String
+    +getIngredients()
+  }
+  class Ingredient {
+    +getName(): String
+  }
+}
+
+RecipesPanel ..> RecipeBrowserViewModel : bind
+RecipesPanel ..> RecipeSelectionResolver
+
+SearchOnlineRecipesController ..> SearchOnlineRecipesInputBoundary
+SearchOnlineRecipesController ..> SearchOnlineRecipesPresenter
+SearchOnlineRecipesController ..> RecipeBrowserViewModel
+BrowseSavedRecipesController ..> BrowseSavedRecipesInputBoundary
+BrowseSavedRecipesController ..> RecipeBrowserViewModel
+ResolveSelectedRecipeController ..|> RecipeSelectionResolver
+ResolveSelectedRecipeController ..> ResolveSelectedRecipeInteractor
+
+SearchOnlineRecipesInteractor ..|> SearchOnlineRecipesInputBoundary
+SearchOnlineRecipesInteractor ..> SearchOnlineRecipesOutputBoundary
+SearchOnlineRecipesInteractor ..> OnlineRecipeGateway
+SearchOnlineRecipesInteractor ..> RecipeLibraryDataAccessInterface
+BrowseSavedRecipesInteractor ..|> BrowseSavedRecipesInputBoundary
+BrowseSavedRecipesInteractor ..> BrowseSavedRecipesOutputBoundary
+BrowseSavedRecipesInteractor ..> RecipeLibraryDataAccessInterface
+ResolveSelectedRecipeInteractor ..> RecipeLibraryDataAccessInterface
+ResolveSelectedRecipeInteractor ..> OnlineRecipeGateway
+
+SearchOnlineRecipesPresenter ..|> SearchOnlineRecipesOutputBoundary
+SearchOnlineRecipesPresenter ..> RecipeBrowserViewModel
+BrowseSavedRecipesPresenter ..|> BrowseSavedRecipesOutputBoundary
+BrowseSavedRecipesPresenter ..> RecipeBrowserViewModel
+
+FileRecipeLibraryDataAccess ..|> RecipeLibraryDataAccessInterface
+FileRecipeLibraryDataAccess ..|> AddRecipeDataAccessInterface
+TheMealDbGateway ..|> OnlineRecipeGateway
+
+RecipeLibraryRecord ..> Recipe
+Recipe "1" o-- "*" Ingredient
+OnlineRecipe "1" o-- "*" Ingredient
+OnlineRecipe ..> Recipe : toRecipe
+
+legend bottom
+  Dashed arrow: dependency. The arrow points to the used type.
+  Dashed arrow with a hollow triangle: implements.
+  RecipesPanel keeps search, collection, and selection as callbacks.
+  RecipeLibraryAssembly installs those callbacks.
+  ResolveSelectedRecipe has no Input Boundary or Output Boundary.
+  TheMealDbRecipeMapper is omitted; TheMealDbGateway uses it to parse responses.
+endlegend
+@enduml
