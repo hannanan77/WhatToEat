@@ -1,5 +1,9 @@
 package use_case.manage_weeks;
 
+import static use_case.manage_weeks.WeekVisibilityStore.Visibility.HIDDEN;
+import static use_case.manage_weeks.WeekVisibilityStore.Visibility.REMOVED;
+import static use_case.manage_weeks.WeekVisibilityStore.Visibility.VISIBLE;
+
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.time.DayOfWeek;
@@ -12,10 +16,7 @@ import java.util.NavigableSet;
 import java.util.TreeSet;
 import java.util.function.Supplier;
 
-import static use_case.manage_weeks.WeekVisibilityStore.Visibility.HIDDEN;
-import static use_case.manage_weeks.WeekVisibilityStore.Visibility.REMOVED;
-import static use_case.manage_weeks.WeekVisibilityStore.Visibility.VISIBLE;
-
+/** Manages week selection, visibility, and stored weekly plans. */
 public final class ManageWeeksInteractor implements ManageWeeksInputBoundary {
     private final WeekPlanStore plans;
     private final WeekVisibilityStore visibility;
@@ -24,6 +25,7 @@ public final class ManageWeeksInteractor implements ManageWeeksInputBoundary {
     private final NavigableSet<LocalDate> weeks = new TreeSet<>();
     private LocalDate selected;
 
+    /** Creates a week manager with storage, presentation, and a date supplier. */
     public ManageWeeksInteractor(WeekPlanStore plans, WeekVisibilityStore visibility,
                                  ManageWeeksOutputBoundary output, Supplier<LocalDate> today) {
         this.plans = plans;

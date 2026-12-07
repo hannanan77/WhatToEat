@@ -1,12 +1,14 @@
 package interface_adapter.manage_weeks;
 
+import interface_adapter.manage_weeks.ManageWeeksViewModel.FailureMessage;
 import use_case.manage_weeks.ManageWeeksOutputBoundary;
 import use_case.manage_weeks.ManageWeeksOutputData;
-import interface_adapter.manage_weeks.ManageWeeksViewModel.FailureMessage;
 
+/** Converts week-management results into sidebar state and messages. */
 public final class ManageWeeksPresenter implements ManageWeeksOutputBoundary {
     private final ManageWeeksViewModel model;
 
+    /** Creates a presenter for the sidebar view model. */
     public ManageWeeksPresenter(ManageWeeksViewModel model) {
         this.model = model;
     }
@@ -34,6 +36,8 @@ public final class ManageWeeksPresenter implements ManageWeeksOutputBoundary {
             case DELETE:
                 model.showFailure(new FailureMessage("Delete Week",
                         "Could not delete the weekly meal plan.", false));
+                break;
+            default:
                 break;
         }
     }

@@ -1,16 +1,17 @@
 package data_access;
 
-import use_case.manage_weeks.WeekVisibilityStore;
-
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
+import use_case.manage_weeks.WeekVisibilityStore;
 
+/** Stores sidebar week visibility in Java Preferences. */
 public final class PreferencesWeekVisibilityStore implements WeekVisibilityStore {
     private final Preferences preferences;
 
+    /** Uses the supplied Preferences node to persist week visibility. */
     public PreferencesWeekVisibilityStore(Preferences preferences) {
         this.preferences = preferences;
     }

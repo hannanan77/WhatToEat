@@ -6,6 +6,7 @@ public class WeeklyMealPlanInputData {
     private final String mealType;
     private final String recipeId;
 
+    /** Creates an assignment request for the given date, meal, and recipe. */
     public WeeklyMealPlanInputData(
             String date, String mealType, String recipeId) {
         this.date = date;

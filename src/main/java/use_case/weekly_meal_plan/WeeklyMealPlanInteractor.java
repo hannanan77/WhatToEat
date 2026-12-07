@@ -2,12 +2,11 @@ package use_case.weekly_meal_plan;
 
 import entity.MealPlan;
 import entity.MealPlanEntry;
-
 import java.io.IOException;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Manages the current weekly meal plan and its saved copy. */
@@ -23,12 +22,14 @@ public class WeeklyMealPlanInteractor
     private final WeeklyMealPlanOutputBoundary presenter;
     private final RecipeChoiceReader recipeChoices;
 
+    /** Creates a planner that keeps assignments in memory. */
     public WeeklyMealPlanInteractor(
             MealPlan mealPlan,
             WeeklyMealPlanOutputBoundary presenter) {
         this(mealPlan, presenter, null);
     }
 
+    /** Creates a planner with storage and an empty recipe picker. */
     public WeeklyMealPlanInteractor(
             MealPlan mealPlan,
             WeeklyMealPlanOutputBoundary presenter,
@@ -36,6 +37,7 @@ public class WeeklyMealPlanInteractor
         this(mealPlan, presenter, dataAccess, List::of);
     }
 
+    /** Creates a planner with the supplied storage and recipe reader. */
     public WeeklyMealPlanInteractor(MealPlan mealPlan, WeeklyMealPlanOutputBoundary presenter,
                                     WeeklyMealPlanDataAccessInterface dataAccess,
                                     RecipeChoiceReader recipeChoices) {
@@ -112,7 +114,8 @@ public class WeeklyMealPlanInteractor
             mealPlan = empty;
             presentPlan("Weekly plan cleared.");
         } else {
-            persistPlan(empty, "Weekly plan cleared and saved.", "Could not save the cleared week. Try again.");
+            persistPlan(empty, "Weekly plan cleared and saved.",
+                "Could not save the cleared week. Try again.");
         }
     }
 

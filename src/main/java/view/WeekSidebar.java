@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -32,15 +31,16 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-
 import view.components.ThemeButton;
 import view.components.ThemeCard;
 import view.components.UiComponents;
 
 /** Week selection, the month picker, and actions on individual weeks. */
 public final class WeekSidebar extends ThemeCard {
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
+    private static final DateTimeFormatter DATE =
+        DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 
+    /** Builds the sidebar from the current week lists and action callbacks. */
     public WeekSidebar(List<LocalDate> visible, List<LocalDate> hidden, LocalDate selected,
                        boolean showHidden, Consumer<Boolean> toggleHidden,
                        Consumer<LocalDate> open, Consumer<LocalDate> add,
@@ -63,7 +63,8 @@ public final class WeekSidebar extends ThemeCard {
         rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
         for (LocalDate date : visible) {
             addRow(rows, date, date.equals(selected), false, open, hide, delete,
-                    () -> pickWeek("Change Week Dates", date, target -> changeDate.accept(date, target)));
+                    () -> pickWeek("Change Week Dates", date,
+                        target -> changeDate.accept(date, target)));
         }
         if (showHidden) {
             for (LocalDate date : hidden) {
@@ -84,7 +85,8 @@ public final class WeekSidebar extends ThemeCard {
         JButton addWeek = new ThemeButton("+", false);
         addWeek.setToolTipText("Add a week");
         addWeek.getAccessibleContext().setAccessibleName("Add a week");
-        addWeek.addActionListener(event -> pickWeek("Add a Week", selected == null ? LocalDate.now() : selected, add));
+        addWeek.addActionListener(event -> pickWeek("Add a Week",
+            selected == null ? LocalDate.now() : selected, add));
         controls.add(addWeek, BorderLayout.NORTH);
         if (!hidden.isEmpty()) {
             JCheckBox toggle = new JCheckBox("Show Hidden Weeks", showHidden);
@@ -199,10 +201,12 @@ public final class WeekSidebar extends ThemeCard {
                 days.add(new JLabel(weekday.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
                         SwingConstants.CENTER));
             }
-            LocalDate first = shown.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            LocalDate first = shown.atDay(1)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
             for (int index = 0; index < 42; index++) {
                 LocalDate date = first.plusDays(index);
-                JButton day = new ThemeButton(Integer.toString(date.getDayOfMonth()), date.equals(initial));
+                JButton day = new ThemeButton(Integer.toString(date.getDayOfMonth()),
+                    date.equals(initial));
                 day.setEnabled(YearMonth.from(date).equals(shown));
                 day.setToolTipText(date.toString());
                 day.getAccessibleContext().setAccessibleName(date.toString());
@@ -219,7 +223,8 @@ public final class WeekSidebar extends ThemeCard {
         year.addChangeListener(event -> render.run());
         render.run();
         picker.add(days, BorderLayout.CENTER);
-        picker.add(new JLabel("Select any day to choose its Monday–Sunday week."), BorderLayout.SOUTH);
+        picker.add(new JLabel("Select any day to choose its Monday–Sunday week."),
+            BorderLayout.SOUTH);
         dialog.setContentPane(picker);
         dialog.pack();
         dialog.setLocationRelativeTo(this);

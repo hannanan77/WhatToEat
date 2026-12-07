@@ -2,9 +2,6 @@ package data_access;
 
 import entity.MealPlan;
 import entity.MealPlanEntry;
-import use_case.manage_weeks.WeekPlanStore;
-import use_case.weekly_meal_plan.WeeklyMealPlanDataAccessInterface;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -19,11 +16,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Stream;
+import use_case.manage_weeks.WeekPlanStore;
+import use_case.weekly_meal_plan.WeeklyMealPlanDataAccessInterface;
 
 /** Persists a separate plan for each week in a local directory. */
-public class FileWeeklyMealPlanDataAccess implements WeeklyMealPlanDataAccessInterface, WeekPlanStore {
+public class FileWeeklyMealPlanDataAccess
+        implements WeeklyMealPlanDataAccessInterface, WeekPlanStore {
     private final Path directory;
 
+    /** Creates a file store rooted at the given meal-plan directory. */
     public FileWeeklyMealPlanDataAccess(Path directory) {
         this.directory = directory;
     }

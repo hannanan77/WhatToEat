@@ -1,10 +1,10 @@
 package interface_adapter.manage_weeks;
 
-import use_case.manage_weeks.ManageWeeksOutputData;
-
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
+import use_case.manage_weeks.ManageWeeksOutputData;
 
+/** Holds the sidebar state and publishes week-management results. */
 public final class ManageWeeksViewModel {
     private final PropertyChangeSupport changes = new PropertyChangeSupport(this);
     private ManageWeeksOutputData weeks;
@@ -13,6 +13,7 @@ public final class ManageWeeksViewModel {
         return weeks;
     }
 
+    /** Registers a listener for sidebar updates and failures. */
     public void addPropertyChangeListener(PropertyChangeListener listener) {
         changes.addPropertyChangeListener(listener);
     }
@@ -26,6 +27,7 @@ public final class ManageWeeksViewModel {
         changes.firePropertyChange("failure", null, failure);
     }
 
+    /** Contains the title, message, and severity for a week-management failure. */
     public static final class FailureMessage {
         public final String title;
         public final String message;

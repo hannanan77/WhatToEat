@@ -10,6 +10,7 @@ public final class ManageWeeksOutputData {
     public final LocalDate selected;
     public final List<LocalDate> invalidated;
 
+    /** Creates a sidebar snapshot and records which calendars need refreshing. */
     public ManageWeeksOutputData(List<LocalDate> visible, List<LocalDate> hidden,
                                  LocalDate selected, List<LocalDate> invalidated) {
         this.visible = List.copyOf(visible);
